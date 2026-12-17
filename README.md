@@ -258,8 +258,28 @@ mutating state directly. Use `.run` for streams that emit multiple actions.
 Route a child action explicitly in the parent reducer with
 `child.drip(state.child, action)?.map(ParentAction.child) ?? .none`.
 Mapping preserves IDs. Prefix IDs for sibling instances in the same station.
-TestStation drains finite effects serially. Use Station and TestRequest to
-test overlapping requests, as in [IntegrationTests](Tests/DripperTests/IntegrationTests.swift).
+Use `TestStation.pour` for a final assertion after finite effects drain.
+For intermediate states, use a separate test station and step through responses.
+
+```swift
+try station.send(.load) { state in
+    #expect(state.isLoading)
+}
+try await station.receive(.loaded(rows)) { state in
+    #expect(!state.isLoading)
+    #expect(state.rows == rows)
+}
+try await station.finish()
+```
+
+`send` reduces synchronously. Effects run concurrently, but only `receive`
+applies their emitted actions. Consume pending responses before sending more
+input. A mismatch leaves the next response queued. For actions without
+Equatable conformance, use `receive(matching:)`. Both `receive` and `finish`
+wait up to five seconds by default. Pass `timeout:` to change this limit.
+A timeout ends the wait and leaves the effects running. Call `finish` to check
+for unconsumed responses and unfinished work, including cancelled operations
+that have yet to return. See [step tests](Tests/DripperTests/TestStationStepsTests.swift).
 
 ### Store projections
 

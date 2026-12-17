@@ -9,7 +9,7 @@ import Foundation
 
 // MARK: - TestStation
 
-/// A deterministic runner for finite effects. Send one action at a time.
+/// Drain finite effects with pour, or step through emissions with send, receive and finish.
 @MainActor
 public final class TestStation<State: StationState, Action: Sendable> {
 
@@ -18,6 +18,15 @@ public final class TestStation<State: StationState, Action: Sendable> {
     public let state: State
 
     private let dripper: any Dripper<State, Action>
+
+    private var responses: ArraySlice<Action> = []
+    private var tasks: [UUID: Task<Void, Never>] = [:]
+    private var refreshes: [String: RefreshTask] = [:]
+    private var wake: AsyncStream<Void>.Continuation?
+
+    deinit {
+        for task in tasks.values { task.cancel() }
+    }
 
     // MARK: Lifecycle
 
@@ -86,5 +95,126 @@ public final class TestStation<State: StationState, Action: Sendable> {
             }
         }
         try check?(state)
+    }
+}
+
+/// Failures reported by the step-by-step test API.
+public enum TestStationError: Error, Equatable {
+    case unexpectedAction(String)
+    case missingAction
+    case unfinishedEffects(Int)
+    case concurrentWait
+}
+
+extension TestStation {
+    /// Apply input immediately. Emissions wait for an explicit receive.
+    public func send(_ action: Action, assert check: (State) throws -> Void = { _ in }) throws {
+        if let pending = responses.first {
+            throw TestStationError.unexpectedAction(String(reflecting: pending))
+        }
+        reduce(action)
+        try check(state)
+    }
+
+    /// Match the next emission before reducing it. A mismatch leaves it queued.
+    public func receive(
+        _ expected: Action,
+        timeout: Duration = .seconds(5),
+        assert check: (State) throws -> Void = { _ in }
+    ) async throws where Action: Equatable {
+        try await receive(timeout: timeout, matching: { $0 == expected }, assert: check)
+    }
+
+    public func receive(
+        timeout: Duration = .seconds(5),
+        matching matches: (Action) -> Bool,
+        assert check: (State) throws -> Void = { _ in }
+    ) async throws {
+        try await waitForResponseOrCompletion(timeout)
+        guard let next = responses.first else { throw TestStationError.missingAction }
+        guard matches(next) else { throw TestStationError.unexpectedAction(String(reflecting: next)) }
+        responses.removeFirst()
+        if responses.isEmpty { responses = [] }
+        reduce(next)
+        try check(state)
+    }
+
+    /// Require all effects to return and all emissions to be consumed.
+    public func finish(timeout: Duration = .seconds(5)) async throws {
+        try await waitForResponseOrCompletion(timeout)
+        if let pending = responses.first {
+            throw TestStationError.unexpectedAction(String(reflecting: pending))
+        }
+        if !tasks.isEmpty { throw TestStationError.unfinishedEffects(tasks.count) }
+    }
+
+    private func waitForResponseOrCompletion(_ timeout: Duration) async throws {
+        try Task.checkCancellation()
+        guard wake == nil else { throw TestStationError.concurrentWait }
+        guard responses.isEmpty, !tasks.isEmpty, timeout > .zero else { return }
+        let deadline = ContinuousClock.now.advanced(by: timeout)
+        let (events, signal) = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
+        wake = signal
+        let timer = Task {
+            try await Task.sleep(until: deadline, clock: .continuous)
+            signal.finish()
+        }
+        defer {
+            timer.cancel()
+            wake = nil
+        }
+        for await _ in events {
+            if !responses.isEmpty || tasks.isEmpty { break }
+        }
+        try Task.checkCancellation()
+    }
+
+    private func enqueue(_ action: Action) {
+        responses.append(action)
+        wake?.yield()
+    }
+
+    private func completed(_ id: UUID) {
+        tasks[id] = nil
+        wake?.yield()
+    }
+
+    private func reduce(_ action: Action) {
+        guard let effect = dripper.drip(state, action) else { return }
+        switch effect.work {
+        case .none:
+            break
+        case .cancel(let key):
+            refreshes.removeValue(forKey: key)?.cancel()
+        case let .refresh(key, policy, operation, failure):
+            let refresh = refreshes[key] ?? RefreshTask()
+            refreshes[key] = refresh
+            guard let task = refresh.start(
+                policy: policy,
+                operation: { try await operation() },
+                onSuccess: { [weak self] in self?.enqueue($0) },
+                onFailure: { [weak self] in self?.enqueue(failure($0)) },
+                onFinish: { [weak self] in self?.refreshes[key] = nil }
+            ) else { return }
+            // Even a cancelled operation may still be holding a continuation.
+            let id = UUID()
+            tasks[id] = task
+            Task { [weak self] in
+                await task.value
+                self?.completed(id)
+            }
+        case .run(let operation):
+            let id = UUID()
+            tasks[id] = Task { [weak self] in
+                let (actions, output) = AsyncStream<Action>.makeStream()
+                let reader = Task { [weak self] in
+                    for await action in actions { self?.enqueue(action) }
+                }
+                await operation(Pour { output.yield($0) })
+                output.finish()
+                await reader.value
+                self?.completed(id)
+            }
+        }
     }
 }
