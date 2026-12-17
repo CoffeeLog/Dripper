@@ -6,6 +6,13 @@
 **Dripper** provides independent tools for SwiftUI. Use `RefreshTask` in an existing
 observable store, or use `Station` for action-driven state transitions and effects.
 
+## Local candidate
+
+The 6L candidate keeps the 0.3.1 product and deployment targets. It adds
+`Station.observableState()`, bounded waits for `TestRequest`, and step tests
+with `TestStation.send`, `receive` and `finish`. These additions require the
+candidate checkout. See [API selection](API_STABILITY.md) for tradeoffs.
+
 ## Installation
 
 Dripper supports iOS 17 and macOS 14 or later with Swift 6. In Xcode, add
@@ -111,6 +118,7 @@ does not wake sleeping tasks.
 Inject `request.fetch` into the client and start the operation in a task.
 
 ```swift
+// Candidate checkout. On 0.3.1 use await request.waitUntilStarted().
 let request = TestRequest<Int>()
 let caller = Task { try await request.fetch() }
 try await request.waitUntilStarted(timeout: .seconds(5))
@@ -269,7 +277,7 @@ Route a child action explicitly in the parent reducer with
 `child.drip(state.child, action)?.map(ParentAction.child) ?? .none`.
 Mapping preserves IDs. Prefix IDs for sibling instances in the same station.
 Use `TestStation.pour` for a final assertion after finite effects drain.
-For intermediate states, use a separate test station and step through responses.
+In the candidate checkout, use a separate test station to inspect intermediate states.
 
 ```swift
 try station.send(.load) { state in

@@ -1,5 +1,30 @@
 # Preparing for Dripper 1.0
 
+## Phase 6L selection
+
+The local candidate uses the implementation at `4411e51`. No tag has been
+published for this selection. The baseline is 0.3.1.
+
+- Keep `RuntimeClient` and `TestRuntime` unchanged. They let a store inject time
+  and identifiers independently of its state management strategy.
+- Keep `Station`, `StateStorage`, bindings and effects. Include direct model
+  access and lazy storage. Direct reads and synchronous reductions avoid
+  creating an actor. Reading `state`, using dynamic members or binding values,
+  and starting work materialize the same actor. The [counter benchmark](Benchmarks/README.md)
+  measured 176 bytes per model and station before storage access and 336 after,
+  compared with 320 for both paths in 6E. Prefer a direct model read for
+  frequently observed properties. Existing bindings remain supported.
+- Include the independently cancellable `TestRequest` deadline and stepwise
+  `TestStation` assertions. The examples use bounded waits. Step tests cover
+  queued emissions, cancellation and unconsumed work. Keep `pour` for
+  finite effects and use a separate instance for stepping.
+- Defer `ValueStation` (`d77036b`) and `WriteStatus` (`5a69c6a`). They were
+  experiments after 0.3.1. A separate observable value added allocations to
+  existing observable stores. The write enum fit independent row operations,
+  but the three additional Togather stores needed 13 more implementation lines
+  in aggregate. Keep those experiments on their branches. Revisit them when
+  another consumer demonstrates a repeated use case that simplifies its code.
+
 ## Behavior consumers rely on
 
 - Store-owned RefreshTask requests survive caller cancellation. Replacement
