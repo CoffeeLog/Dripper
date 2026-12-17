@@ -3,15 +3,68 @@
 [![](https://img.shields.io/endpoint?url=https%3A%2F%2Fswiftpackageindex.com%2Fapi%2Fpackages%2FCoffeeLog%2FDripper%2Fbadge%3Ftype%3Dswift-versions)](https://swiftpackageindex.com/CoffeeLog/Dripper)
 [![](https://img.shields.io/endpoint?url=https%3A%2F%2Fswiftpackageindex.com%2Fapi%2Fpackages%2FCoffeeLog%2FDripper%2Fbadge%3Ftype%3Dplatforms)](https://swiftpackageindex.com/CoffeeLog/Dripper)
 
-**Dripper** is an architecture framework for SwiftUI project.\
-It's a lightweight framework focusing on a very core concepts of [Swift-Composable-Architecture](https://github.com/pointfreeco/swift-composable-architecture) from Point-Free.
+**Dripper** provides independent tools for SwiftUI. Use `RefreshTask` in an existing
+observable store, or use `Station` for action-driven state transitions and effects.
 
-These are the core concepts we needed:
-1. Contravariance usage of micro-states/actions within its parent state/action. ❌
-2. Unidirectional mutation flow for concise state handling. ✅
-3. Simple to divide responsibility, simple to unit-test. 🏗️
+## Refreshing an observable store
 
-## What's the difference from TCA?
+One `RefreshTask` owns one logical request. Use separate instances for unrelated
+operations. This example needs only Observation and Dripper.
+
+```swift
+import Dripper
+import Observation
+
+@MainActor
+@Observable
+final class SearchStore {
+    private let refresh = RefreshTask()
+    private let fetch: @Sendable (String) async throws -> [String]
+    private(set) var results: [String] = []
+    private(set) var error: (any Error)?
+    var isSearching: Bool { refresh.isRunning }
+
+    init(fetch: @escaping @Sendable (String) async throws -> [String]) {
+        self.fetch = fetch
+    }
+
+    func search(_ query: String) async {
+        error = nil
+        guard !query.isEmpty else {
+            refresh.cancel()
+            results = []
+            return
+        }
+        await refresh.run(policy: .replace) { [fetch] in
+            try await fetch(query)
+        } onSuccess: { [weak self] results in
+            self?.results = results
+        } onFailure: { [weak self] error in
+            self?.error = error
+        }
+    }
+
+    func stop() { refresh.cancel() }
+}
+```
+
+- `.replace` cancels the previous operation and starts immediately. A late result
+  cannot trigger either callback or clear the new request's loading state.
+- `.ignoreIfRunning` returns immediately when busy, without invoking any closure.
+- `cancel()` invalidates the result and clears `isRunning` immediately. Cancelling
+  the caller alone does not stop a store-owned request. Call `stop()` on screen
+  exit when the request belongs to the screen. Each caller waits for its own
+  operation to return, even when that operation ignores cancellation.
+- The operation starts on the main actor. Delegate expensive work to an async
+  client. Return data and apply it in the synchronous main-actor callbacks.
+  `CancellationError` is silent. Replacement cannot undo writes or other side effects.
+
+## Action-driven state with Station
+
+Dripper also supports a lightweight action-driven architecture inspired by
+[The Composable Architecture](https://github.com/pointfreeco/swift-composable-architecture).
+
+### What's the difference from TCA?
 
 We wanted to use the native Swift feature as much as possible, so we decided to use `@Observable` instead of using custom observation mechanism like `@ObservableState` in TCA.\
 Sadly, this means that we can't use solid struct-based state management because of the limitation of `@Observable`.\
