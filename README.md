@@ -59,6 +59,20 @@ final class SearchStore {
   client. Return data and apply it in the synchronous main-actor callbacks.
   `CancellationError` is silent. Replacement cannot undo writes or other side effects.
 
+### Run the search example
+
+The [SearchDemo](Examples/SearchDemo) SwiftUI app runs on macOS 14 or later
+and uses the local Dripper package without a backend. From the repository root:
+
+```sh
+swift run --package-path Examples/SearchDemo SearchDemo
+swift test --package-path Examples/SearchDemo
+```
+
+Clear the field and type `c`, then `co` within a second. The client deliberately
+finishes the first request last. Only the matches for `co` should remain.
+Clearing the field or closing the window invalidates any pending request.
+
 ## Action-driven state with Station
 
 Dripper also supports a lightweight action-driven architecture inspired by
