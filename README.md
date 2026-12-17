@@ -6,12 +6,11 @@
 **Dripper** provides independent tools for SwiftUI. Use `RefreshTask` in an existing
 observable store, or use `Station` for action-driven state transitions and effects.
 
-## Local candidate
+## Dripper 0.4.0
 
-The 6L candidate keeps the 0.3.1 product and deployment targets. It adds
+Dripper 0.4.0 keeps the 0.3.1 product and deployment targets. It adds
 `Station.observableState()`, bounded waits for `TestRequest`, and step tests
-with `TestStation.send`, `receive` and `finish`. These additions require the
-candidate checkout. See [API selection](API_STABILITY.md) for tradeoffs.
+with `TestStation.send`, `receive` and `finish`. See [API selection](API_STABILITY.md) for tradeoffs.
 
 ## Installation
 
@@ -20,7 +19,7 @@ Dripper supports iOS 17 and macOS 14 or later with Swift 6. In Xcode, add
 In a Swift package, add this dependency and include `"Dripper"` in your target:
 
 ```swift
-.package(url: "https://github.com/CoffeeLog/Dripper.git", exact: "0.3.1")
+.package(url: "https://github.com/CoffeeLog/Dripper.git", exact: "0.4.0")
 ```
 
 ## Refreshing an observable store
@@ -118,7 +117,7 @@ does not wake sleeping tasks.
 Inject `request.fetch` into the client and start the operation in a task.
 
 ```swift
-// Candidate checkout. On 0.3.1 use await request.waitUntilStarted().
+// On 0.3.1 use await request.waitUntilStarted().
 let request = TestRequest<Int>()
 let caller = Task { try await request.fetch() }
 try await request.waitUntilStarted(timeout: .seconds(5))
@@ -173,13 +172,13 @@ func increment() -> Int {
 }
 ```
 
-Keep one station per feature lifetime. In a checkout with the new
+Keep one station per feature lifetime. With the
 `observableState()` API, a view can read `station.observableState().count`
 directly on a class model. This returns the original instance. SwiftUI tracks
 the properties that the view reads. Read the model again when switching to a
 different station. On 0.3.1, keep using `station.count` or the original model.
 
-On this branch, synchronous reductions and direct model reads do not allocate
+In 0.4.0, synchronous reductions and direct model reads do not allocate
 a StateStorage actor. Accessing `state`, reading or writing dynamic members,
 using a binding, or starting the first run or refresh creates that storage.
 Later operations share it. Cancelling an unknown ID does not create storage.
@@ -277,7 +276,7 @@ Route a child action explicitly in the parent reducer with
 `child.drip(state.child, action)?.map(ParentAction.child) ?? .none`.
 Mapping preserves IDs. Prefix IDs for sibling instances in the same station.
 Use `TestStation.pour` for a final assertion after finite effects drain.
-In the candidate checkout, use a separate test station to inspect intermediate states.
+In 0.4.0, use a separate test station to inspect intermediate states.
 
 ```swift
 try station.send(.load) { state in

@@ -2,8 +2,7 @@
 
 ## Phase 6L selection
 
-The local candidate uses the implementation at `4411e51`. No tag has been
-published for this selection. The baseline is 0.3.1.
+Dripper 0.4.0 uses the implementation at `4411e51`. The baseline is 0.3.1.
 
 - Keep `RuntimeClient` and `TestRuntime` unchanged. They let a store inject time
   and identifiers independently of its state management strategy.
