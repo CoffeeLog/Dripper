@@ -103,7 +103,7 @@
 			mainGroup = FD5BAAD72C6B326B0076482B;
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
-				FD20FA4C2CAF65EC00E8F9D9 /* XCLocalSwiftPackageReference "../../../Dripper" */,
+				FD20FA4C2CAF65EC00E8F9D9 /* XCLocalSwiftPackageReference "../.." */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = FD5BAAE12C6B326B0076482B /* Products */;
@@ -345,9 +345,9 @@
 /* End XCConfigurationList section */
 
 /* Begin XCLocalSwiftPackageReference section */
-		FD20FA4C2CAF65EC00E8F9D9 /* XCLocalSwiftPackageReference "../../../Dripper" */ = {
+		FD20FA4C2CAF65EC00E8F9D9 /* XCLocalSwiftPackageReference "../.." */ = {
 			isa = XCLocalSwiftPackageReference;
-			relativePath = ../../../Dripper;
+			relativePath = ../..;
 		};
 /* End XCLocalSwiftPackageReference section */
 

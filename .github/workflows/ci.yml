@@ -1,0 +1,20 @@
+name: CI
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: swift build
+      - run: swift test
+      - name: Build Counter
+        run: |
+          xcodebuild -project Examples/Counter/Counter.xcodeproj \
+            -scheme Counter -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' build

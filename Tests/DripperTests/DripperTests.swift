@@ -1,150 +1,83 @@
-//
-//  DripperTests.swift
-//  Dripper
-//
-//  Created by 이창준 on 9/27/24.
-//
-
-import Foundation
-import OSLog
+import Observation
 import Testing
+import os
 
 @testable import Dripper
 
-// MARK: - Heartbeat
-
-struct Heartbeat<C: Clock>: AsyncSequence, Sendable {
-
-    // MARK: Nested Types
-
-    public struct HeartbeatIterator: AsyncIteratorProtocol {
-
-        // MARK: Properties
-
-        var clock: C
-        let duration: C.Duration
-        let deadline: C.Instant?
-        let maxBeats: Int?
-        var beatCount: Int = .zero
-
-        // MARK: Lifecycle
-
-        init(clock: C, duration: C.Duration, deadline: C.Duration?, maxBeats: Int?) {
-            self.clock = clock
-            self.duration = duration
-            self.deadline = deadline.map { clock.now.advanced(by: $0) } ?? nil
-            self.maxBeats = maxBeats
-        }
-
-        // MARK: Functions
-
-        public mutating func next() async -> C.Instant? {
-            defer { beatCount += 1 }
-            if let maxBeats, beatCount >= maxBeats {
-                return nil
-            }
-
-            if let deadline, clock.now >= deadline {
-                return nil
-            }
-
-            do {
-                try await clock.sleep(for: duration)
-            } catch {
-                return nil
-            }
-
-            return clock.now
-        }
-    }
-
-    // MARK: Properties
-
-    let clock: C
-    let duration: C.Duration
-    let deadline: C.Duration?
-    let maxBeats: Int?
-
-    // MARK: Lifecycle
-
-    init(clock: C, duration: C.Duration, deadline: C.Duration? = nil, maxBeats: Int? = nil) {
-        self.clock = clock
-        self.duration = duration
-        self.deadline = deadline
-        self.maxBeats = maxBeats
-    }
-
-    // MARK: Functions
-
-    public func makeAsyncIterator() -> HeartbeatIterator {
-        HeartbeatIterator(clock: clock, duration: duration, deadline: deadline, maxBeats: maxBeats)
-    }
-}
-
-// MARK: - TestDripper
-
-struct TestDripper: Dripper {
-
-    // MARK: Nested Types
-
-    enum Action {
-        case increase(by: Int = 1)
-    }
-
+private struct Counter: Dripper {
     @Observable
-    // swiftlint:disable:next no_unchecked_sendable
-    final class State: @unchecked Sendable {
+    final class State: Sendable {
+        private let value = OSAllocatedUnfairLock(initialState: 0)
 
-        // MARK: Properties
-
-        var counter: Int = .zero
-
-        // MARK: Lifecycle
-
-        init(counter: Int = .zero) {
-            self.counter = counter
+        var count: Int {
+            get { value.withLock { $0 } }
+            set { value.withLock { $0 = newValue } }
         }
     }
 
-    // MARK: Computed Properties
+    enum Action: Sendable {
+        case add(Int)
+        case load
+    }
+
+    let didAdd: @Sendable (Int) -> Void
 
     var body: some Dripper<State, Action> {
         Drip { state, action in
             switch action {
-            case .increase(let amount):
-                state.counter += amount
-                os_log(.info, "\(state.counter)")
+            case .add(let amount):
+                state.count += amount
+                didAdd(state.count)
                 return .none
+            case .load:
+                return .run { pour in pour(.add(42)) }
             }
         }
     }
 }
 
-// MARK: - DripperTests
-
+@MainActor
+@Suite(.timeLimit(.minutes(1)))
 struct DripperTests {
-
-    @Test
-    func validateDataRace() async throws {
-        let station = StateHandler(initialState: TestDripper.State(), dripper: TestDripper())
-
-        let heartbeat = Heartbeat(clock: SuspendingClock(), duration: .seconds(1))
-        Task {
-            for await _ in heartbeat {
-                await station.pour(.increase(by: 1))
+    @Test func concurrentActionsAccumulateExactly() async {
+        let storage = StateStorage(initialState: Counter.State(), dripper: Counter { _ in })
+        await withTaskGroup(of: Void.self) { group in
+            for amount in 1...100 {
+                group.addTask { await storage.pour(.add(amount)) }
             }
         }
-
-        let heartbeat2 = Heartbeat(clock: SuspendingClock(), duration: .seconds(1))
-        Task {
-            for await _ in heartbeat2 {
-                await station.pour(.increase(by: 2))
-            }
-        }
-
-        try await Task.sleep(for: .seconds(20))
-
-        #expect(await station.counter > 1)
+        #expect(storage.count == 5050)
     }
 
+    @Test func stationProcessesEffectAction() async {
+        let (updates, continuation) = AsyncStream<Int>.makeStream()
+        let station = Station(initialState: Counter.State()) {
+            Counter { continuation.yield($0) }
+        }
+
+        station.pour(.load)
+        var iterator = updates.makeAsyncIterator()
+        let updated = await iterator.next()
+        #expect(updated == 42)
+        #expect(station.count == 42)
+    }
+
+    @Test func directBindingWritesImmediatelyAndActionBindingReduces() async {
+        let (updates, continuation) = AsyncStream<Int>.makeStream()
+        let station = Station(initialState: Counter.State()) {
+            Counter { continuation.yield($0) }
+        }
+
+        let direct = station.bind(\.count)
+        direct.wrappedValue = 3
+        #expect(station.count == 3)
+
+        let routed = station.bind(\.count, pour: { .add($0) })
+        #expect(routed.wrappedValue == 3)
+        routed.wrappedValue = 4
+        var iterator = updates.makeAsyncIterator()
+        let updated = await iterator.next()
+        #expect(updated == 7)
+        #expect(direct.wrappedValue == 7)
+    }
 }

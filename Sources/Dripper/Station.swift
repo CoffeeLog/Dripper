@@ -80,6 +80,17 @@ public final class Station<State: StationState, Action: Sendable>: StateYieldPol
 import SwiftUI
 
 extension Station {
+    /// Writes directly to state, preserving the original 0.0.11 binding behavior.
+    public func bind<Member>(
+        _ dynamicMember: ReferenceWritableKeyPath<StateStorage<State, Action>, Member>
+    ) -> Binding<Member> {
+        Binding(
+            get: { self.state[keyPath: dynamicMember] },
+            set: { self.state[keyPath: dynamicMember] = $0 }
+        )
+    }
+
+    /// Routes writes through an action so the dripper controls the mutation.
     public func bind<Member>(
         _ dynamicMember: ReferenceWritableKeyPath<StateStorage<State, Action>, Member>,
         pour bindAction: @escaping (Member) -> Action
