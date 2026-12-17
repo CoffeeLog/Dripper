@@ -165,8 +165,13 @@ func increment() -> Int {
 }
 ```
 
-Keep one station per feature lifetime. Reading observable properties through
-the station participates in SwiftUI observation. Use `bind(_:pour:)` to route
+Keep one station per feature lifetime. In a checkout with the new
+`observableState()` API, a view can read `station.observableState().count`
+directly on a class model. This returns the original instance. SwiftUI tracks
+the properties that the view reads. Read the model again when switching to a
+different station. On 0.3.1, keep using `station.count` or the original model.
+
+Use `bind(_:pour:)` to route
 edits through actions. Direct `bind(_:)` writes bypass the reducer.
 
 The [ReadingList package](Examples/ReadingList) uses an injected async client,

@@ -44,11 +44,17 @@ public final class Station<State: StationState, Action: Sendable>: StateYieldPol
     }
 
     /// Use an isolated reducer for main-actor observable models and clients.
-    public convenience init(
+    public init(
         initialState: State,
         reduce: @escaping @MainActor @Sendable (State, Action) -> Effect<Action>
     ) {
-        self.init(state: initialState, dripper: Drip(reduce))
+        self.state = StateStorage(initialState: initialState, reduce: reduce)
+    }
+
+    /// The original reference for direct Observation tracking in views.
+    /// Send changes through pour when the reducer owns the mutation.
+    public func observableState() -> State where State: AnyObject {
+        state.state
     }
 
     // MARK: Functions

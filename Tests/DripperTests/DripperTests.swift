@@ -33,6 +33,28 @@ private struct Counter: Dripper {
 @MainActor
 @Suite(.timeLimit(.minutes(1)))
 struct DripperTests {
+    @Test func directObservationTracksTheSameModelAsBindings() async {
+        let model = Counter.State()
+        let station = Station<Counter.State, Int>(initialState: model) { state, amount in
+            state.count += amount
+            return .none
+        }
+        #expect(station.observableState() === model)
+        let changes = AsyncStream<Void>.makeStream()
+        let initial = withObservationTracking { station.observableState().count } onChange: {
+            changes.continuation.yield()
+        }
+        station.pour(3)
+        changes.continuation.finish()
+        var count = 0
+        for await _ in changes.stream { count += 1 }
+        #expect(initial == 0)
+        #expect(count == 1)
+        #expect(station.bind(\.count).wrappedValue == 3)
+        station.bind(\.count).wrappedValue = 7
+        #expect(model.count == 7)
+    }
+
     @Test func concurrentActionsAccumulateExactly() async {
         let storage = StateStorage(initialState: Counter.State(), dripper: Counter { _ in })
         await withTaskGroup(of: Void.self) { group in
