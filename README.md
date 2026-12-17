@@ -171,6 +171,11 @@ directly on a class model. This returns the original instance. SwiftUI tracks
 the properties that the view reads. Read the model again when switching to a
 different station. On 0.3.1, keep using `station.count` or the original model.
 
+On this branch, synchronous reductions and direct model reads do not allocate
+a StateStorage actor. Accessing `state`, reading or writing dynamic members,
+using a binding, or starting the first run or refresh creates that storage.
+Later operations share it. Cancelling an unknown ID does not create storage.
+
 Use `bind(_:pour:)` to route
 edits through actions. Direct `bind(_:)` writes bypass the reducer.
 

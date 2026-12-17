@@ -40,7 +40,11 @@ public actor StateStorage<State: Sendable, Action: Sendable>: StateYieldPolicy {
 
     @MainActor
     func pour(_ action: Action) {
-        let effect = reduce(state, action)
+        execute(reduce(state, action))
+    }
+
+    @MainActor
+    func execute(_ effect: Effect<Action>) {
         switch effect.work {
         case .none:
             break

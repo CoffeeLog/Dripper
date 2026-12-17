@@ -33,6 +33,40 @@ private struct Counter: Dripper {
 @MainActor
 @Suite(.timeLimit(.minutes(1)))
 struct DripperTests {
+    @Test func directActionsAndIdleCancellationDoNotCreateStorage() {
+        let model = Counter.State()
+        let station = Station<Counter.State, Int>(initialState: model) { model, action in
+            if action == 0 { return .cancel(id: "idle") }
+            model.count += action
+            return .none
+        }
+        station.pour(1)
+        station.pour(0)
+        #expect(station.observableState().count == 1)
+        #expect(station.storage == nil)
+        let storage = station.state
+        #expect(storage === station.state)
+        storage.count = 4
+        station.pour(2)
+        #expect(model.count == 6)
+        #expect(station.count == 6)
+    }
+
+    @Test func firstEffectCreatesStorageAndReusesItForFeedback() async {
+        let (updates, continuation) = AsyncStream<Int>.makeStream()
+        let station = Station(initialState: Counter.State()) {
+            Counter { continuation.yield($0) }
+        }
+        #expect(station.storage == nil)
+        station.pour(.load)
+        let first = station.storage
+        #expect(first != nil)
+        var iterator = updates.makeAsyncIterator()
+        #expect(await iterator.next() == 42)
+        #expect(station.state === first)
+        #expect(station.observableState().count == 42)
+    }
+
     @Test func directObservationTracksTheSameModelAsBindings() async {
         let model = Counter.State()
         let station = Station<Counter.State, Int>(initialState: model) { state, amount in

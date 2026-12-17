@@ -20,7 +20,17 @@ public final class Station<State: StationState, Action: Sendable>: StateYieldPol
 
     // MARK: Properties
 
-    public let state: StateStorage<State, Action>
+    @usableFromInline let model: State
+    private let reduce: @MainActor @Sendable (State, Action) -> Effect<Action>
+    private(set) var storage: StateStorage<State, Action>?
+
+    /// Bindings and effects share the same storage for the lifetime of the station.
+    public var state: StateStorage<State, Action> {
+        if let storage { return storage }
+        let storage = StateStorage(initialState: model, reduce: reduce)
+        self.storage = storage
+        return storage
+    }
 
     // MARK: Lifecycle
 
@@ -38,9 +48,10 @@ public final class Station<State: StationState, Action: Sendable>: StateYieldPol
         self.init(state: initialState, dripper: dripperBuilder())
     }
 
-    init<D: Dripper>(state: D.State, dripper: D) where D.State == State, D.Action == Action {
-        let stateStorage = StateStorage(initialState: state, dripper: dripper)
-        self.state = stateStorage
+    convenience init<D: Dripper>(state: D.State, dripper: D) where D.State == State, D.Action == Action {
+        self.init(initialState: state) { model, action in
+            dripper.drip(model, action) ?? .none
+        }
     }
 
     /// Use an isolated reducer for main-actor observable models and clients.
@@ -48,19 +59,25 @@ public final class Station<State: StationState, Action: Sendable>: StateYieldPol
         initialState: State,
         reduce: @escaping @MainActor @Sendable (State, Action) -> Effect<Action>
     ) {
-        self.state = StateStorage(initialState: initialState, reduce: reduce)
+        self.model = initialState
+        self.reduce = reduce
     }
 
     /// The original reference for direct Observation tracking in views.
     /// Send changes through pour when the reducer owns the mutation.
-    public func observableState() -> State where State: AnyObject {
-        state.state
+    @inlinable public func observableState() -> State where State: AnyObject {
+        model
     }
 
     // MARK: Functions
 
     public func pour(_ action: Action) {
-        state.pour(action)
+        let effect = reduce(model, action)
+        switch effect.work {
+        case .none: return
+        case .cancel: storage?.execute(effect)
+        case .run, .refresh: state.execute(effect)
+        }
     }
 
     public subscript<Member>(

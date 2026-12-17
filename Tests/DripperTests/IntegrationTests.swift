@@ -67,6 +67,22 @@ struct IntegrationTests {
         #expect(state.history == [3])
     }
 
+    @Test func retainedStorageDeliversRefreshAfterStationRelease() async throws {
+        let updates = AsyncStream<Int>.makeStream()
+        let model = Model()
+        var station: Station<Model, Event>? = Station(initialState: model) { feature(updates.continuation) }
+        let request = TestRequest<Int>()
+        station?.pour(.load(request, .replace))
+        let storage = try #require(station?.state)
+        defer { withExtendedLifetime(storage) {} }
+        try await request.waitUntilStarted(timeout: .seconds(5))
+        station = nil
+        request.finish(.success(7))
+        var iterator = updates.stream.makeAsyncIterator()
+        #expect(await iterator.next() == 7)
+        #expect(storage.history == [7])
+    }
+
     @Test func duplicatesIgnoredWithinOneStationOnly() async throws {
         let updates = AsyncStream<Int>.makeStream()
         let reducer = feature(updates.continuation)
