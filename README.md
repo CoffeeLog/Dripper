@@ -13,7 +13,7 @@ Dripper supports iOS 17 and macOS 14 or later with Swift 6. In Xcode, add
 In a Swift package, add this dependency and include `"Dripper"` in your target:
 
 ```swift
-.package(url: "https://github.com/CoffeeLog/Dripper.git", exact: "0.3.0")
+.package(url: "https://github.com/CoffeeLog/Dripper.git", exact: "0.3.1")
 ```
 
 ## Refreshing an observable store
