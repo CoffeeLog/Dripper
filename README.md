@@ -13,7 +13,7 @@ Dripper supports iOS 17 and macOS 14 or later with Swift 6. In Xcode, add
 In a Swift package, add this dependency and include `"Dripper"` in your target:
 
 ```swift
-.package(url: "https://github.com/CoffeeLog/Dripper.git", exact: "0.2.0")
+.package(url: "https://github.com/CoffeeLog/Dripper.git", exact: "0.2.1")
 ```
 
 ## Refreshing an observable store
@@ -179,11 +179,11 @@ struct Counter: Dripper {
 ```
 
 > [!NOTE]
-> You need to add `@unchecked Sendable` to the `State` class to suppress compiler errors.
-> While `State` itself is actually not thread-safe, when used within `Station`, it is guaranteed to be thread-safe since it's managed by the `StateHandler` actor.
->
-> We'll implement a better solution for this in a future update.
-> Also, feel free to suggest any improvements on this issue! 😊
+> Station 0.2.1 reduces actions synchronously on the main actor, including
+> action bindings. Keep reducers short and do asynchronous work in effects.
+> The public StateStorage actor remains available. Keep mutable references
+> confined to the station. An unchecked Sendable annotation cannot protect
+> direct access from other tasks.
 
 ### Station
 To use `Dripper` in your SwiftUI views, create a `Station` instance with `Dripper` as its generic type parameter.
@@ -244,6 +244,68 @@ var body: some Dripper<State, Action> {
 
 To handle side-effects, use `.run` with a closure that receives a `pour` function.\
 Inside this closure, you can trigger additional actions by calling `pour` with desired `Action` as parameter.
+
+### Requests, clients and child features
+
+Pass a Sendable client (or a struct of clients) at construction. Tests can
+supply a different client per station. No shared registry or macro is required.
+
+```swift
+struct SearchClient: Sendable {
+    var fetch: @Sendable (String) async throws -> [String]
+}
+
+enum SearchAction: Sendable {
+    case search(String), loaded([String]), failed, stop
+}
+
+func searchFeature<State: StationState>(
+    client: SearchClient,
+    render: @escaping @Sendable (State, [String]) -> Void
+) -> Drip<State, SearchAction> {
+    Drip(dependencies: client) { state, action, client in
+        switch action {
+        case .search(let query):
+            return .refresh(id: "search.results", policy: .replace) {
+                .loaded(try await client.fetch(query))
+            } catch: { _ in .failed }
+        case .stop:
+            return .cancel(id: "search.results")
+        case .loaded(let rows):
+            render(state, rows)
+        case .failed:
+            render(state, [])
+        }
+        return .none
+    }
+}
+```
+
+Each station owns its request IDs. Use `.ignoreIfRunning` to drop duplicates.
+Replacement and explicit cancellation suppress late successes and failures.
+CancellationError produces no action. The operation must return data without
+mutating state directly. Use `.run` for streams that emit multiple actions.
+
+Route a child action explicitly in the parent reducer with
+`child.drip(state.child, action)?.map(ParentAction.child) ?? .none`.
+Mapping preserves IDs. Prefix IDs for sibling instances in the same station.
+TestStation drains finite effects serially. Use Station and TestRequest to
+test overlapping requests, as in [IntegrationTests](Tests/DripperTests/IntegrationTests.swift).
+
+### Store projections
+
+Own one `ProjectionTask` per destination. On source invalidation, schedule
+a weakly captured closure that reads the latest state when delivered.
+Repeated schedules before delivery keep the first closure. Call `cancel()`
+when unsubscribing. Work already handed to a destination can continue, so
+keep session checks and authorization in the receiving feature.
+
+```swift
+projection.schedule { [weak self] in
+    guard let self else { return }
+    self.dashboard.update(self.calendar.transactions)
+}
+```
 
 ---
 Thanks for checking out Dripper! Questions and contributions are always welcome 😊

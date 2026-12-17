@@ -59,11 +59,22 @@ public final class TestStation<State: StationState, Action: Sendable> {
         var pending: ArraySlice<Action> = [action]
         while let next = pending.popFirst() {
             guard let effect = dripper.drip(state, next) else { continue }
-            let (actions, continuation) = AsyncStream<Action>.makeStream()
-            await effect.blend(Pour { continuation.yield($0) })
-            continuation.finish()
-            for await emitted in actions {
-                pending.append(emitted)
+            switch effect.work {
+            case .none, .cancel:
+                break
+            case let .refresh(_, policy, operation, failure):
+                var response: Action?
+                await RefreshTask().run(policy: policy, operation: { try await operation() }) {
+                    response = $0
+                } onFailure: {
+                    response = failure($0)
+                }
+                if let response { pending.append(response) }
+            case .run(let operation):
+                let (actions, continuation) = AsyncStream<Action>.makeStream()
+                await operation(Pour { continuation.yield($0) })
+                continuation.finish()
+                for await emitted in actions { pending.append(emitted) }
             }
         }
         try check?(state)

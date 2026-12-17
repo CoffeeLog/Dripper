@@ -75,6 +75,7 @@ struct DripperTests {
         let routed = station.bind(\.count, pour: { .add($0) })
         #expect(routed.wrappedValue == 3)
         routed.wrappedValue = 4
+        #expect(station.count == 7)
         var iterator = updates.makeAsyncIterator()
         let updated = await iterator.next()
         #expect(updated == 7)

@@ -38,7 +38,20 @@ public final class RefreshTask {
         onSuccess: @escaping @MainActor (Value) -> Void,
         onFailure: @escaping @MainActor (any Error) -> Void
     ) async {
-        if policy == .ignoreIfRunning, isRunning { return }
+        let task = start(policy: policy, operation: operation, onSuccess: onSuccess, onFailure: onFailure)
+        await task?.value
+    }
+
+    // Register synchronously so a following Station action can replace or cancel this request.
+    @discardableResult
+    func start<Value>(
+        policy: Policy,
+        operation: @escaping @MainActor () async throws -> Value,
+        onSuccess: @escaping @MainActor (Value) -> Void,
+        onFailure: @escaping @MainActor (any Error) -> Void,
+        onFinish: @escaping @MainActor () -> Void = {}
+    ) -> Task<Void, Never>? {
+        if policy == .ignoreIfRunning, isRunning { return nil }
 
         generation &+= 1
         let request = generation
@@ -54,6 +67,7 @@ public final class RefreshTask {
 
             guard let self, self.generation == request else { return }
             self.current = nil
+            onFinish()
             guard !Task.isCancelled else { return }
             switch result {
             case .success(let value):
@@ -65,6 +79,6 @@ public final class RefreshTask {
             }
         }
         current = task
-        await task.value
+        return task
     }
 }

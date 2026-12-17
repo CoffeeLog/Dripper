@@ -13,22 +13,7 @@ public typealias StationOf<D: Dripper> = Station<D.State, D.Action>
 
 // MARK: - Station
 
-/// ``Station`` is responsible for coordinating state updates, while the actual state is managed by ``StateHandler``,
-/// which is an actor that ensures thread-safe state management.
-///
-/// `Station` provides support for observing state changes using an `AsyncStream`. It manages a background task to
-/// continuously update the state.
-///
-/// > Important:
-/// > ``state-swift.property`` should be a class since `@Observable` is currently only available on class objects.
-/// > Therefore, `State`'s shape should be as below.
-/// ```swift
-/// @MainActor // UI binding + conforming Sendable
-/// @Observable // Observation
-/// final class State {
-///     var count: Int = .zero
-/// }
-/// ```
+/// Owns observable state and coordinates actions and effects on the main actor.
 @MainActor
 @dynamicMemberLookup
 public final class Station<State: StationState, Action: Sendable>: StateYieldPolicy {
@@ -58,14 +43,10 @@ public final class Station<State: StationState, Action: Sendable>: StateYieldPol
         self.state = stateStorage
     }
 
-    deinit { }
-
     // MARK: Functions
 
     public func pour(_ action: Action) {
-        Task(priority: .userInitiated) {
-            await state.pour(action)
-        }
+        state.pour(action)
     }
 
     public subscript<Member>(
@@ -100,10 +81,7 @@ extension Station {
                 self.state[keyPath: dynamicMember]
             },
             set: { newValue in
-                let action = bindAction(newValue)
-                Task(priority: .userInitiated) {
-                    await self.state.pour(action)
-                }
+                self.pour(bindAction(newValue))
             }
         )
     }

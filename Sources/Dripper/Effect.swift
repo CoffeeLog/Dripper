@@ -11,11 +11,43 @@ import OSLog
 // MARK: - Effect
 
 public struct Effect<Action>: Sendable {
-    @usableFromInline let blend: @Sendable (_ pour: Pour<Action>) async -> Void
+    enum Work: Sendable {
+        case none
+        case run(@Sendable (Pour<Action>) async -> Void)
+        case refresh(String, RefreshTask.Policy, @Sendable () async throws -> Action, @Sendable (any Error) -> Action)
+        case cancel(String)
+    }
 
-    @usableFromInline
-    init(blend: @Sendable @escaping (_ pour: Pour<Action>) async -> Void) {
-        self.blend = blend
+    let work: Work
+
+    /// Embed child actions while preserving execution policies and cancellation keys.
+    public func map<Parent>(_ embed: @escaping @Sendable (Action) -> Parent) -> Effect<Parent> {
+        switch work {
+        case .none: return .none
+        case .cancel(let id): return .cancel(id: id)
+        case .run(let operation):
+            return Effect<Parent>(work: .run { output in
+                await operation(Pour { output(embed($0)) })
+            })
+        case let .refresh(id, policy, operation, failure):
+            return Effect<Parent>(work: .refresh(id, policy, {
+                embed(try await operation())
+            }, { embed(failure($0)) }))
+        }
+    }
+
+    /// Run a single-result operation scoped to this station and id.
+    public static func refresh(
+        id: String,
+        policy: RefreshTask.Policy = .replace,
+        operation: @escaping @Sendable () async throws -> Action,
+        catch failure: @escaping @Sendable (any Error) -> Action
+    ) -> Self {
+        Self(work: .refresh(id, policy, operation, failure))
+    }
+
+    public static func cancel(id: String) -> Self {
+        Self(work: .cancel(id))
     }
 }
 
@@ -38,9 +70,8 @@ extension Effect {
 
     // MARK: Static Computed Properties
 
-    @inlinable
     public static var none: Self {
-        Self { _ in }
+        Self(work: .none)
     }
 
     // MARK: Static Functions
@@ -51,7 +82,7 @@ extension Effect {
         fileID: StaticString = #fileID,
         line: UInt = #line
     ) -> Self {
-        Self { pour in
+        Self(work: .run { pour in
             do {
                 try await blend(pour)
             } catch {
@@ -67,6 +98,6 @@ extension Effect {
                 }
                 await errorHandler(error, pour)
             }
-        }
+        })
     }
 }

@@ -21,6 +21,14 @@ public struct Drip<State: StationState, Action>: Dripper {
         self.init(internal: drip)
     }
 
+    /// Capture a feature's clients once, without a process-wide dependency registry.
+    public init<Dependencies: Sendable>(
+        dependencies: Dependencies,
+        reduce: @Sendable @escaping (State, Action, Dependencies) -> Effect<Action>
+    ) {
+        self.init { state, action in reduce(state, action, dependencies) }
+    }
+
     public init(_ dripper: some Dripper<State, Action>) {
         self.init(internal: dripper.drip)
     }
