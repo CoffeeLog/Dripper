@@ -30,12 +30,12 @@ struct ReadingListTests {
         #expect(!list.failed)
     }
 
-    @Test func cancellationResetsLoading() async {
+    @Test func cancellationResetsLoading() async throws {
         let request = TestRequest<[String]>()
         let list = ReadingList { try await request.fetch() }
         let station = Station(initialState: list, reduce: ReadingList.reduce)
         station.pour(.reload)
-        await request.waitUntilStarted()
+        try await request.waitUntilStarted(timeout: .seconds(5))
         #expect(list.isLoading)
         station.pour(.cancel)
         request.finish(.success(["Stale"]))

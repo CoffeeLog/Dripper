@@ -6,14 +6,14 @@ import Testing
 @Suite(.timeLimit(.minutes(1)))
 struct SearchStoreTests {
     @Test(arguments: ["co", "", " ", "leave"])
-    func lateResponseIsIgnored(query: String) async {
+    func lateResponseIsIgnored(query: String) async throws {
         let pending = TestRequest<[String]>()
         let store = SearchStore { term in
             if term != "c" { return ["Cold brew"] }
             return try await pending.fetch()
         }
         let first = Task { await store.search("c") }
-        await pending.waitUntilStarted()
+        try await pending.waitUntilStarted(timeout: .seconds(5))
         #expect(store.isSearching)
         if query == "leave" {
             store.stop()

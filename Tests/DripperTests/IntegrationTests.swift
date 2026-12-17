@@ -40,7 +40,7 @@ struct IntegrationTests {
         }
     }
 
-    @Test func replacementAndCancellationSuppressLateResults() async {
+    @Test func replacementAndCancellationSuppressLateResults() async throws {
         let updates = AsyncStream<Int>.makeStream()
         let state = Model()
         let station = Station(initialState: state) { feature(updates.continuation) }
@@ -49,9 +49,9 @@ struct IntegrationTests {
         let second = TestRequest<Int>()
         let last = TestRequest<Int>()
         station.pour(.load(first, .replace))
-        await first.waitUntilStarted()
+        try await first.waitUntilStarted(timeout: .seconds(5))
         station.pour(.load(second, .replace))
-        await second.waitUntilStarted()
+        try await second.waitUntilStarted(timeout: .seconds(5))
         station.pour(.stop)
         first.finish(.success(1))
         second.finish(.failure(Failure.offline))
@@ -60,14 +60,14 @@ struct IntegrationTests {
             await Task.yield()
         }
         station.pour(.load(last, .replace))
-        await last.waitUntilStarted()
+        try await last.waitUntilStarted(timeout: .seconds(5))
         last.finish(.success(3))
         var iterator = updates.stream.makeAsyncIterator()
         #expect(await iterator.next() == 3)
         #expect(state.history == [3])
     }
 
-    @Test func duplicatesIgnoredWithinOneStationOnly() async {
+    @Test func duplicatesIgnoredWithinOneStationOnly() async throws {
         let updates = AsyncStream<Int>.makeStream()
         let reducer = feature(updates.continuation)
         let a = Station(initialState: Model()) { reducer }
@@ -75,10 +75,10 @@ struct IntegrationTests {
         let first = TestRequest<Int>()
         let second = TestRequest<Int>()
         a.pour(.load(first, .ignoreIfRunning))
-        await first.waitUntilStarted()
+        try await first.waitUntilStarted(timeout: .seconds(5))
         a.pour(.load(second, .ignoreIfRunning))
         b.pour(.load(second, .ignoreIfRunning))
-        await second.waitUntilStarted()
+        try await second.waitUntilStarted(timeout: .seconds(5))
         second.finish(.failure(Failure.offline))
         var iterator = updates.stream.makeAsyncIterator()
         #expect(await iterator.next() == -1)

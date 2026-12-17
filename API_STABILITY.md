@@ -9,6 +9,8 @@
   station, and Effect.map preserves it. Use distinct IDs for sibling features.
 - CancellationError is silent. Explicit cancellation actions should reset any
   loading state owned by the feature. Keep mutations out of async operations.
+- TestRequest start timeouts and waiter cancellation affect only that wait.
+  The test still owns completion of any fetch that starts.
 - TestStation drains finite effects in order. Exercise overlap in Station.
 - ProjectionTask coalesces pending deliveries per instance. Its cancellation
   does not undo work already started by a destination.

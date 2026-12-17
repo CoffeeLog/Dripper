@@ -108,10 +108,26 @@ does not wake sleeping tasks.
 ## Testing asynchronous work
 
 `TestRequest<Value>` lets a main-actor test decide when a single request returns.
-Inject `request.fetch` into the client, start the operation in a task, then
-`await request.waitUntilStarted()`. Call `request.finish(.success(value))` or
-`request.finish(.failure(error))` exactly once, even after cancellation.
-Await the caller before checking `wasCancelled`. The
+Inject `request.fetch` into the client and start the operation in a task.
+
+```swift
+let request = TestRequest<Int>()
+let caller = Task { try await request.fetch() }
+try await request.waitUntilStarted(timeout: .seconds(5))
+request.finish(.success(42))
+let value = try await caller.value
+```
+
+The timeout applies only to the start of `fetch()`. A zero or negative
+duration checks immediately. If the request has not started by the deadline,
+the method throws `TestRequestTimeout` with the supplied `timeout`.
+Cancelling the waiting task throws `CancellationError`. Each wait is independent.
+Neither outcome cancels the request. You can wait again.
+The original `await request.waitUntilStarted()` has no deadline.
+
+Once the request starts, call `finish(.success(value))` or
+`finish(.failure(error))` exactly once, even when the fetching task was
+cancelled. Await the caller before checking `wasCancelled`. The
 [search tests](Examples/SearchDemo/Tests/SearchStoreTests.swift) use this
 to deliver an obsolete response after a newer search.
 

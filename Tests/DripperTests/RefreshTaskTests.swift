@@ -10,7 +10,7 @@ struct RefreshTaskTests {
     private let refresh = RefreshTask()
 
     @Test(arguments: [true, false])
-    func replacementRejectsLateSuccessAndFailure(succeeds: Bool) async {
+    func replacementRejectsLateSuccessAndFailure(succeeds: Bool) async throws {
         let first = TestRequest<Int>()
         var values: [Int] = []
         let old = Task {
@@ -18,7 +18,7 @@ struct RefreshTaskTests {
                 values.append($0)
             } onFailure: { _ in Issue.record("Stale failure") }
         }
-        await first.waitUntilStarted()
+        try await first.waitUntilStarted(timeout: .seconds(5))
         await refresh.run(policy: .replace) { 2 } onSuccess: {
             values.append($0)
         } onFailure: { _ in Issue.record("Unexpected failure") }
@@ -30,7 +30,7 @@ struct RefreshTaskTests {
         #expect(!refresh.isRunning)
     }
 
-    @Test func staleCompletionDoesNotClearReplacement() async {
+    @Test func staleCompletionDoesNotClearReplacement() async throws {
         let first = TestRequest<Int>()
         let second = TestRequest<Int>()
         let old = Task {
@@ -38,14 +38,14 @@ struct RefreshTaskTests {
                 Issue.record("Stale success")
             } onFailure: { _ in Issue.record("Stale failure") }
         }
-        await first.waitUntilStarted()
+        try await first.waitUntilStarted(timeout: .seconds(5))
         var value: Int?
         let new = Task {
             await refresh.run(policy: .replace, operation: second.fetch) {
                 value = $0
             } onFailure: { _ in Issue.record("Unexpected failure") }
         }
-        await second.waitUntilStarted()
+        try await second.waitUntilStarted(timeout: .seconds(5))
         first.finish(.success(1))
         await old.value
         #expect(refresh.isRunning)
@@ -55,7 +55,7 @@ struct RefreshTaskTests {
         #expect(!refresh.isRunning)
     }
 
-    @Test func duplicateIsSkippedAndCallerCancellationDoesNotCancelRequest() async {
+    @Test func duplicateIsSkippedAndCallerCancellationDoesNotCancelRequest() async throws {
         let request = TestRequest<Int>()
         var value: Int?
         let caller = Task {
@@ -63,7 +63,7 @@ struct RefreshTaskTests {
                 value = $0
             } onFailure: { _ in Issue.record("Unexpected failure") }
         }
-        await request.waitUntilStarted()
+        try await request.waitUntilStarted(timeout: .seconds(5))
         caller.cancel()
         await refresh.run(policy: .ignoreIfRunning) {
             Issue.record("Duplicate operation")
@@ -77,7 +77,7 @@ struct RefreshTaskTests {
         #expect(value == 7)
     }
 
-    @Test func explicitCancellationIsImmediateAndObservable() async {
+    @Test func explicitCancellationIsImmediateAndObservable() async throws {
         let request = TestRequest<Int>()
         let changes = AsyncStream<Void>.makeStream()
         let idle = withObservationTracking { !refresh.isRunning } onChange: {
@@ -89,7 +89,7 @@ struct RefreshTaskTests {
                 Issue.record("Cancelled success")
             } onFailure: { _ in Issue.record("Cancelled failure") }
         }
-        await request.waitUntilStarted()
+        try await request.waitUntilStarted(timeout: .seconds(5))
         let running = withObservationTracking { refresh.isRunning } onChange: {
             changes.continuation.yield()
         }
@@ -121,7 +121,7 @@ struct RefreshTaskTests {
         #expect(events == ["failed", "3"])
     }
 
-    @Test func independentRefreshesDoNotInterfere() async {
+    @Test func independentRefreshesDoNotInterfere() async throws {
         let request = TestRequest<Int>()
         let other = RefreshTask()
         var value: Int?
@@ -130,7 +130,7 @@ struct RefreshTaskTests {
                 value = $0
             } onFailure: { _ in Issue.record("Unexpected failure") }
         }
-        await request.waitUntilStarted()
+        try await request.waitUntilStarted(timeout: .seconds(5))
         refresh.cancel()
         #expect(other.isRunning)
         request.finish(.success(4))
@@ -138,7 +138,7 @@ struct RefreshTaskTests {
         #expect(value == 4)
     }
 
-    @Test func cancelledOperationReleasesCapturedOwnerAfterReturning() async {
+    @Test func cancelledOperationReleasesCapturedOwnerAfterReturning() async throws {
         @MainActor final class Owner {
             let refresh = RefreshTask()
         }
@@ -153,7 +153,7 @@ struct RefreshTaskTests {
                 Issue.record("Cancelled success")
             } onFailure: { _ in Issue.record("Cancelled failure") }
         }
-        await request.waitUntilStarted()
+        try await request.waitUntilStarted(timeout: .seconds(5))
         owner?.refresh.cancel()
         owner = nil
         request.finish(.success(1))
