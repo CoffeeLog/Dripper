@@ -9,11 +9,13 @@ import Foundation
 
 // MARK: - TestStation
 
-public final class TestStation<State, Action> {
+/// A deterministic runner for finite effects. Send one action at a time.
+@MainActor
+public final class TestStation<State: StationState, Action: Sendable> {
 
     // MARK: Properties
 
-    var state: State
+    public let state: State
 
     private let dripper: any Dripper<State, Action>
 
@@ -43,14 +45,27 @@ public final class TestStation<State, Action> {
 
     // MARK: Functions
 
+    /// Reduces the action, then processes emitted actions in FIFO order.
+    /// Each effect must finish before the next action runs. The assertion sees
+    /// the final state and any error it throws is propagated to the caller.
     public func pour(
-        _: Action,
-        assert _: ((_ state: State) throws -> Void)? = nil,
+        _ action: Action,
+        assert check: ((_ state: State) throws -> Void)? = nil,
         fileID _: StaticString = #fileID,
         file _: StaticString = #filePath,
         line _: UInt = #line,
         column _: UInt = #column
-    ) async {
-        // TODO: Implement testing pour
+    ) async rethrows {
+        var pending: ArraySlice<Action> = [action]
+        while let next = pending.popFirst() {
+            guard let effect = dripper.drip(state, next) else { continue }
+            let (actions, continuation) = AsyncStream<Action>.makeStream()
+            await effect.blend(Pour { continuation.yield($0) })
+            continuation.finish()
+            for await emitted in actions {
+                pending.append(emitted)
+            }
+        }
+        try check?(state)
     }
 }

@@ -7,6 +7,6 @@ let package = Package(
     dependencies: [.package(name: "Dripper", path: "../..")],
     targets: [
         .executableTarget(name: "SearchDemo", dependencies: ["Dripper"], path: "Sources"),
-        .testTarget(name: "SearchDemoTests", dependencies: ["SearchDemo"], path: "Tests"),
+        .testTarget(name: "SearchDemoTests", dependencies: ["SearchDemo", "Dripper"], path: "Tests"),
     ]
 )

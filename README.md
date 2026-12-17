@@ -13,7 +13,7 @@ Dripper supports iOS 17 and macOS 14 or later with Swift 6. In Xcode, add
 In a Swift package, add this dependency and include `"Dripper"` in your target:
 
 ```swift
-.package(url: "https://github.com/CoffeeLog/Dripper.git", exact: "0.1.0")
+.package(url: "https://github.com/CoffeeLog/Dripper.git", exact: "0.2.0")
 ```
 
 ## Refreshing an observable store
@@ -82,6 +82,44 @@ swift test --package-path Examples/SearchDemo
 Clear the field and type `c`, then `co` within a second. The client deliberately
 finishes the first request last. Only the matches for `co` should remain.
 Clearing the field or closing the window invalidates any pending request.
+
+## Time and identifiers
+
+Pass a `RuntimeClient` to the store initializer and default it to `.live`.
+For a fixed date, use `.fixed(now:uuids:)`. Use `TestRuntime` to advance wall
+time across requests without sleeping.
+
+```swift
+import Dripper
+import Foundation
+
+let id = UUID()
+let clock = TestRuntime(now: Date(timeIntervalSince1970: 100), uuids: [id])
+let runtime = clock.client
+clock.advance(by: 60)
+assert(runtime.nowMilliseconds() == 160_000)
+assert(runtime.makeUUID() == id)
+```
+
+Clients from the same runtime share a thread-safe UUID queue. Supply one UUID
+per expected call. Exhaustion fails a precondition. Advancing the wall clock
+does not wake sleeping tasks.
+
+## Testing asynchronous work
+
+`TestRequest<Value>` lets a main-actor test decide when a single request returns.
+Inject `request.fetch` into the client, start the operation in a task, then
+`await request.waitUntilStarted()`. Call `request.finish(.success(value))` or
+`request.finish(.failure(error))` exactly once, even after cancellation.
+Await the caller before checking `wasCancelled`. The
+[search tests](Examples/SearchDemo/Tests/SearchStoreTests.swift) use this
+to deliver an obsolete response after a newer search.
+
+In 0.2, `TestStation` runs on the main actor and requires Sendable actions.
+Its formerly empty `pour` method now reduces the action and processes follow-up
+actions in FIFO order, waiting for each finite effect to finish. Send one
+action at a time. Use `Station` for long-lived subscriptions. The optional
+assertion sees the final state. Use `try await` when the assertion throws.
 
 ## Action-driven state with Station
 

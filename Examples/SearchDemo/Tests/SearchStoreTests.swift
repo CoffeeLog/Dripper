@@ -1,3 +1,4 @@
+import Dripper
 import Testing
 @testable import SearchDemo
 
@@ -6,17 +7,13 @@ import Testing
 struct SearchStoreTests {
     @Test(arguments: ["co", "", " ", "leave"])
     func lateResponseIsIgnored(query: String) async {
-        let started = AsyncStream<Void>.makeStream()
-        var pending: CheckedContinuation<[String], Never>?
+        let pending = TestRequest<[String]>()
         let store = SearchStore { term in
             if term != "c" { return ["Cold brew"] }
-            return await withCheckedContinuation {
-                pending = $0
-                started.continuation.finish()
-            }
+            return try await pending.fetch()
         }
         let first = Task { await store.search("c") }
-        for await _ in started.stream {}
+        await pending.waitUntilStarted()
         #expect(store.isSearching)
         if query == "leave" {
             store.stop()
@@ -24,8 +21,9 @@ struct SearchStoreTests {
             await store.search(query)
         }
         #expect(!store.isSearching)
-        pending?.resume(returning: ["Cappuccino"])
+        pending.finish(.success(["Cappuccino"]))
         await first.value
+        #expect(pending.wasCancelled)
         #expect(store.results == (query == "co" ? ["Cold brew"] : []))
     }
 }

@@ -4,31 +4,6 @@ import Testing
 
 private enum Failure: Error { case offline }
 
-/// Suspends until the test chooses a result, even after cancellation.
-@MainActor
-private final class Request {
-    private let started = AsyncStream<Void>.makeStream()
-    private var pending: CheckedContinuation<Int, any Error>?
-    private(set) var wasCancelled = false
-
-    func fetch() async throws -> Int {
-        defer { wasCancelled = Task.isCancelled }
-        return try await withCheckedThrowingContinuation { continuation in
-            pending = continuation
-            started.continuation.finish()
-        }
-    }
-
-    func waitUntilStarted() async {
-        for await _ in started.stream {}
-    }
-
-    func finish(_ result: Result<Int, any Error>) {
-        pending?.resume(with: result)
-        pending = nil
-    }
-}
-
 @MainActor
 @Suite(.timeLimit(.minutes(1)))
 struct RefreshTaskTests {
@@ -36,7 +11,7 @@ struct RefreshTaskTests {
 
     @Test(arguments: [true, false])
     func replacementRejectsLateSuccessAndFailure(succeeds: Bool) async {
-        let first = Request()
+        let first = TestRequest<Int>()
         var values: [Int] = []
         let old = Task {
             await refresh.run(policy: .replace, operation: first.fetch) {
@@ -56,8 +31,8 @@ struct RefreshTaskTests {
     }
 
     @Test func staleCompletionDoesNotClearReplacement() async {
-        let first = Request()
-        let second = Request()
+        let first = TestRequest<Int>()
+        let second = TestRequest<Int>()
         let old = Task {
             await refresh.run(policy: .replace, operation: first.fetch) { _ in
                 Issue.record("Stale success")
@@ -81,7 +56,7 @@ struct RefreshTaskTests {
     }
 
     @Test func duplicateIsSkippedAndCallerCancellationDoesNotCancelRequest() async {
-        let request = Request()
+        let request = TestRequest<Int>()
         var value: Int?
         let caller = Task {
             await refresh.run(policy: .ignoreIfRunning, operation: request.fetch) {
@@ -103,7 +78,7 @@ struct RefreshTaskTests {
     }
 
     @Test func explicitCancellationIsImmediateAndObservable() async {
-        let request = Request()
+        let request = TestRequest<Int>()
         let changes = AsyncStream<Void>.makeStream()
         let idle = withObservationTracking { !refresh.isRunning } onChange: {
             changes.continuation.yield()
@@ -147,7 +122,7 @@ struct RefreshTaskTests {
     }
 
     @Test func independentRefreshesDoNotInterfere() async {
-        let request = Request()
+        let request = TestRequest<Int>()
         let other = RefreshTask()
         var value: Int?
         let caller = Task {
@@ -168,7 +143,7 @@ struct RefreshTaskTests {
             let refresh = RefreshTask()
         }
 
-        let request = Request()
+        let request = TestRequest<Int>()
         var owner: Owner? = Owner()
         let isReleased = { [weak owner] in owner == nil }
         let caller = Task { [owner] in
