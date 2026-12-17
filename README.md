@@ -6,6 +6,16 @@
 **Dripper** provides independent tools for SwiftUI. Use `RefreshTask` in an existing
 observable store, or use `Station` for action-driven state transitions and effects.
 
+## Installation
+
+Dripper supports iOS 17 and macOS 14 or later with Swift 6. In Xcode, add
+`https://github.com/CoffeeLog/Dripper.git` and select the Dripper product.
+In a Swift package, add this dependency and include `"Dripper"` in your target:
+
+```swift
+.package(url: "https://github.com/CoffeeLog/Dripper.git", exact: "0.1.0")
+```
+
 ## Refreshing an observable store
 
 One `RefreshTask` owns one logical request. Use separate instances for unrelated
@@ -200,4 +210,4 @@ Inside this closure, you can trigger additional actions by calling `pour` with d
 ---
 Thanks for checking out Dripper! Questions and contributions are always welcome 😊
 
-MIT license - [LICENSE](https://github.com/musicspot24/Dripper?tab=MIT-1-ov-file#)
+MIT license - [LICENSE](LICENSE)
