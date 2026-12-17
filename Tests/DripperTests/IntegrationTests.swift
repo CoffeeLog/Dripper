@@ -1,6 +1,5 @@
 import Observation
 import Testing
-import os
 @testable import Dripper
 
 private enum Failure: Error { case offline }
@@ -15,10 +14,9 @@ private struct Client: Sendable {
     let fetch: @Sendable (TestRequest<Int>) async throws -> Int
 }
 
-@Observable
-private final class Model: Sendable {
-    let values = OSAllocatedUnfairLock(initialState: [Int]())
-    var history: [Int] { values.withLock { $0 } }
+@MainActor @Observable
+private final class Model {
+    var history: [Int] = []
 }
 
 @MainActor
@@ -35,7 +33,7 @@ struct IntegrationTests {
             case .stop:
                 return Effect<Int>.cancel(id: "child.load").map(Event.received)
             case .received(let value):
-                state.values.withLock { $0.append(value) }
+                state.history.append(value)
                 updates.yield(value)
                 return .none
             }
@@ -91,10 +89,10 @@ struct IntegrationTests {
 
     @Test func childResponseReturnsThroughParent() async {
         enum ParentAction: Sendable { case child(Int) }
-        final class Parent: Observable, Sendable { let child = Model() }
+        @MainActor final class Parent: Observable { let child = Model() }
         let child = Drip<Model, Int> { state, action in
             if action == 0 { return .refresh(id: "child") { 7 } catch: { _ in -1 } }
-            state.values.withLock { $0.append(action) }
+            state.history.append(action)
             return .none
         }
         let station = TestStation(initialState: Parent()) {
@@ -117,7 +115,7 @@ struct IntegrationTests {
                 case 2: return Effect<Int>.refresh(id: "load") { 4 } catch: { _ in -1 }.map { $0 + 1 }
                 case 5: return .refresh(id: "fail") { throw Failure.offline } catch: { _ in -1 }
                 default:
-                    state.values.withLock { $0.append(value) }
+                    state.history.append(value)
                     return .refresh(id: "cancel") { throw CancellationError() } catch: { _ in 42 }
                 }
             }
@@ -130,14 +128,14 @@ struct IntegrationTests {
         let projection = ProjectionTask()
         let updates = AsyncStream<Int>.makeStream()
         let source = Model()
-        source.values.withLock { $0.append(1) }
+        source.history.append(1)
         projection.schedule { updates.continuation.yield(-1) }
         projection.cancel()
         projection.schedule {
             updates.continuation.yield(source.history.last ?? 0)
             projection.schedule { updates.continuation.yield(3) }
         }
-        source.values.withLock { $0.append(2) }
+        source.history.append(2)
         projection.schedule { updates.continuation.yield(-2) }
         var iterator = updates.stream.makeAsyncIterator()
         #expect(await iterator.next() == 2)

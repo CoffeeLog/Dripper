@@ -13,7 +13,7 @@ Dripper supports iOS 17 and macOS 14 or later with Swift 6. In Xcode, add
 In a Swift package, add this dependency and include `"Dripper"` in your target:
 
 ```swift
-.package(url: "https://github.com/CoffeeLog/Dripper.git", exact: "0.2.1")
+.package(url: "https://github.com/CoffeeLog/Dripper.git", exact: "0.3.0")
 ```
 
 ## Refreshing an observable store
@@ -115,7 +115,7 @@ Await the caller before checking `wasCancelled`. The
 [search tests](Examples/SearchDemo/Tests/SearchStoreTests.swift) use this
 to deliver an obsolete response after a newer search.
 
-In 0.2, `TestStation` runs on the main actor and requires Sendable actions.
+Since 0.2, `TestStation` runs on the main actor and requires Sendable actions.
 Its formerly empty `pour` method now reduces the action and processes follow-up
 actions in FIFO order, waiting for each finite effect to finish. Send one
 action at a time. Use `Station` for long-lived subscriptions. The optional
@@ -123,127 +123,80 @@ assertion sees the final state. Use `try await` when the assertion throws.
 
 ## Action-driven state with Station
 
-Dripper also supports a lightweight action-driven architecture inspired by
-[The Composable Architecture](https://github.com/pointfreeco/swift-composable-architecture).
-
-### What's the difference from TCA?
-
-We wanted to use the native Swift feature as much as possible, so we decided to use `@Observable` instead of using custom observation mechanism like `@ObservableState` in TCA.\
-Sadly, this means that we can't use solid struct-based state management because of the limitation of `@Observable`.\
-`@Observable` currently only supports class-based properties, so we had to use class for our `State`.\
-Once Swift supports class-based properties, we will consider migrating to struct-based (or actor-based) state management.
-
-
-## How to use?
-
-It's basically similar to the original TCA, but with a little bit of simplification.\
-Here's a simple example:
-
-### Dripper
-First, we have to create a `Dripper` struct that conforms to `Dripper` protocol.\
-It has a role equivalent to `Reducer` in TCA.
-```swift
-import Dripper
-
-struct Counter: Dripper {
-    @Observable
-    final class State: @unchecked Sendable {
-        var count = 0
-        @ObservationIgnored private let id: UUID
-
-        init(count: Int = .zero) {
-            self.count = count
-            self.id = UUID()
-        }
-    }
-
-    enum Action {
-        case increase
-        case decrease
-    }
-
-    var body: some Dripper<State, Action> {
-        Drip { state, action in
-            switch action {
-            case .increase:
-                state.count += 1
-                return .none
-
-            case .decrease:
-                state.count -= 1
-                return .none
-            }
-        }
-    }
-}
-```
-
-> [!NOTE]
-> Station 0.2.1 reduces actions synchronously on the main actor, including
-> action bindings. Keep reducers short and do asynchronous work in effects.
-> The public StateStorage actor remains available. Keep mutable references
-> confined to the station. An unchecked Sendable annotation cannot protect
-> direct access from other tasks.
-
-### Station
-To use `Dripper` in your SwiftUI views, create a `Station` instance with `Dripper` as its generic type parameter.
-
-```swift
-import SwiftUI
-import Dripper
-
-struct ContentView: View {
-    let station: StationOf<Counter>
-}
-
-#Preview {
-    CounterView(
-        station: Station(initialState: Counter.State()) {
-            Counter()
-        }
-
-        Button("\(station.count)") {
-            station.pour(.increase)
-        }
-    )
-}
-```
-
-You can trigger `Action` using the `pour` method and directly access state through the `Station` properties.
-
-### Effects
-
-`Effect` helps you handle side-effects such as asynchronous operations.\
-Remember the `.none` we saw in the `Dripper` example?\
-Actually, that's one of `Effect` that indicates no side-effects will occur.
-
-Here's an example of how to use `Effect`:
+Use a main-actor reducer when the state belongs to the UI. Station and
+TestStation accept the same synchronous function. Each action returns an
+effect, including `.none` when no follow-up work is needed.
 
 ```swift
 import Dripper
+import Observation
 
-var body: some Dripper<State, Action> {
-    Drip { state, action in
-        switch action {
-        case .increase:
-            state.count += 1
-            return .none // means no side-effect
+@MainActor @Observable
+final class Counter {
+    var count = 0
 
-        case .decrease:
-            state.count -= 1
-            return .run { pour in // means there's a side-effect
-                let score = try await fetchScore(for: .now)
-
-                let action = score.isPositive ? Action.increase : Action.decrease
-                pour(action) // you can trigger another action
-            }
-        }
+    static func reduce(_ state: Counter, _ amount: Int) -> Effect<Int> {
+        state.count += amount
+        return .none
     }
+}
+
+@MainActor
+func increment() -> Int {
+    let station = Station(initialState: Counter(), reduce: Counter.reduce)
+    station.pour(1)
+    return station.count
 }
 ```
 
-To handle side-effects, use `.run` with a closure that receives a `pour` function.\
-Inside this closure, you can trigger additional actions by calling `pour` with desired `Action` as parameter.
+Keep one station per feature lifetime. Reading observable properties through
+the station participates in SwiftUI observation. Use `bind(_:pour:)` to route
+edits through actions. Direct `bind(_:)` writes bypass the reducer.
+
+The [ReadingList package](Examples/ReadingList) uses an injected async client,
+a cancellable refresh and the same reducer in TestStation. Run it separately
+with `swift test --package-path Examples/ReadingList`. Its manifest uses the
+local checkout for development. For a standalone project, use the release
+dependency from Installation and add Dripper to both consuming targets.
+
+### Migrating from 0.2.1
+
+Use `@MainActor @Observable final class State` for mutable UI models. The
+class satisfies `Observable & Sendable` without `@unchecked Sendable`.
+Both the function initializer and the original result builder use the same
+synchronous main-actor reducer:
+
+```swift
+struct Add: Dripper {
+    var body: some Dripper<Counter, Int> {
+        Drip { state, amount in
+            state.count += amount
+            return .none
+        }
+    }
+}
+
+@MainActor
+func makeCounter() -> Station<Counter, Int> {
+    Station(initialState: Counter()) { Add() }
+}
+```
+
+- `Dripper.drip` and the closures passed to `Drip` now use `@MainActor`.
+  Isolate synchronous callers and tests with `@MainActor`. From an async
+  context outside the main actor, call `await station.pour(action)` with a
+  Sendable action. Check any nonisolated protocol requirements on your model,
+  such as `CustomStringConvertible.description`, before moving it to the main actor.
+- The public `StateStorage` actor still accepts existing Sendable key paths.
+  Its main-actor subscript now takes `ReferenceWritableKeyPath<State, Member>`
+  without `& Sendable`, so explicit paths such as `\Counter.count` also work.
+  Rebuild clients against 0.3.0. Ordinary `station.count` and `station.bind(\.count)`
+  calls stay the same.
+- Keep reducers short. Capture request inputs and clients in effects and send
+  results back as actions. `@Sendable` and `async` alone do not move CPU work
+  off the main actor. Run expensive processing on a dedicated worker actor.
+  Main-actor isolation still allows other main-actor code holding a state
+  reference to mutate it directly.
 
 ### Requests, clients and child features
 
@@ -261,7 +214,7 @@ enum SearchAction: Sendable {
 
 func searchFeature<State: StationState>(
     client: SearchClient,
-    render: @escaping @Sendable (State, [String]) -> Void
+    render: @escaping @MainActor @Sendable (State, [String]) -> Void
 ) -> Drip<State, SearchAction> {
     Drip(dependencies: client) { state, action, client in
         switch action {
@@ -306,6 +259,8 @@ projection.schedule { [weak self] in
     self.dashboard.update(self.calendar.transactions)
 }
 ```
+
+See the [API stability checklist](API_STABILITY.md) for compatibility checks and the criteria for 1.0.
 
 ---
 Thanks for checking out Dripper! Questions and contributions are always welcome 😊

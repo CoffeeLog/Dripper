@@ -1,18 +1,16 @@
 import Dripper
 import Observation
 import Testing
-import os
 
 private struct Recorder: Dripper {
-    @Observable
-    final class State: Sendable {
-        let events = OSAllocatedUnfairLock(initialState: [Int]())
-        var values: [Int] { events.withLock { $0 } }
+    @MainActor @Observable
+    final class State {
+        var values: [Int] = []
     }
 
     var body: some Dripper<State, Int> {
         Drip { state, action in
-            state.events.withLock { $0.append(action) }
+            state.values.append(action)
             switch action {
             case 0:
                 return .run { pour in

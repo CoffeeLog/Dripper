@@ -1,18 +1,12 @@
 import Observation
 import Testing
-import os
 
 @testable import Dripper
 
 private struct Counter: Dripper {
-    @Observable
-    final class State: Sendable {
-        private let value = OSAllocatedUnfairLock(initialState: 0)
-
-        var count: Int {
-            get { value.withLock { $0 } }
-            set { value.withLock { $0 = newValue } }
-        }
+    @MainActor @Observable
+    final class State {
+        var count = 0
     }
 
     enum Action: Sendable {

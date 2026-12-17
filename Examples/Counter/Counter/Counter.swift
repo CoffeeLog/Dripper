@@ -16,24 +16,14 @@ struct Counter: Dripper {
 
     // MARK: Nested Types
 
-    @Observable
-    // `State` is thread-safe when used within `Station`. We're using actor
-    // `StateStorage` for thread-safe mutation.
-    // swiftlint:disable:next no_unchecked_sendable
-    final class State: @unchecked Sendable, CustomStringConvertible {
-
+    @MainActor @Observable
+    final class State {
         // MARK: Properties
 
         var counter: Int = .zero
         var text = ""
 
         @ObservationIgnored private let id: UUID
-
-        // MARK: Computed Properties
-
-        var description: String {
-            "Count: \(counter)"
-        }
 
         // MARK: Lifecycle
 
@@ -50,7 +40,7 @@ struct Counter: Dripper {
         }
     }
 
-    enum Action {
+    enum Action: Sendable {
         case increaseCounter
         case decreaseCounter
         case setCounter(value: Int)

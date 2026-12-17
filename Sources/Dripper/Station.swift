@@ -43,6 +43,14 @@ public final class Station<State: StationState, Action: Sendable>: StateYieldPol
         self.state = stateStorage
     }
 
+    /// Use an isolated reducer for main-actor observable models and clients.
+    public convenience init(
+        initialState: State,
+        reduce: @escaping @MainActor @Sendable (State, Action) -> Effect<Action>
+    ) {
+        self.init(state: initialState, dripper: Drip(reduce))
+    }
+
     // MARK: Functions
 
     public func pour(_ action: Action) {

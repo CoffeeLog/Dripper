@@ -16,6 +16,8 @@ public protocol Dripper<State, Action>: Sendable {
     associatedtype Action
     associatedtype Body
 
+    /// Reduce an action synchronously. Return effects for asynchronous work.
+    @MainActor
     func drip(_ state: State, _ action: Action) -> Effect<Action>?
 
     @DripperBuilder<State, Action>
@@ -36,7 +38,7 @@ extension Dripper where Body == Never {
 }
 
 extension Dripper where Body: Dripper<State, Action> {
-    @inlinable
+    @MainActor @inlinable
     public func drip(_ state: Body.State, _ action: Body.Action) -> Effect<Action>? {
         body.drip(state, action)
     }

@@ -43,6 +43,14 @@ public final class TestStation<State: StationState, Action: Sendable> {
         self.dripper = dripper
     }
 
+    /// Use an isolated reducer for main-actor observable models and clients.
+    public convenience init(
+        initialState: State,
+        reduce: @escaping @MainActor @Sendable (State, Action) -> Effect<Action>
+    ) {
+        self.init(state: initialState, dripper: Drip(reduce))
+    }
+
     // MARK: Functions
 
     /// Reduces the action, then processes emitted actions in FIFO order.

@@ -23,7 +23,7 @@ public actor StateStorage<State: Sendable, Action: Sendable>: StateYieldPolicy {
 
     @MainActor
     public subscript<Member>(
-        dynamicMember dynamicMember: ReferenceWritableKeyPath<State, Member> & Sendable
+        dynamicMember dynamicMember: ReferenceWritableKeyPath<State, Member>
     ) -> Member {
         get { state[keyPath: dynamicMember] }
         set { state[keyPath: dynamicMember] = newValue }
