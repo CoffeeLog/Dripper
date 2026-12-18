@@ -11,8 +11,13 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - run: swift build
+      - run: swift package diagnose-api-breaking-changes 0.4.0
       - run: swift test
+      - run: swift test -c release
+      - run: swift test --package-path Tests/Compatibility
       - run: swift test --package-path Examples/SearchDemo
       - run: swift test --package-path Examples/ReadingList
       - name: Build Counter

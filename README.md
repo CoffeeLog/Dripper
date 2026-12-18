@@ -10,7 +10,8 @@ observable store, or use `Station` for action-driven state transitions and effec
 
 Dripper 0.4.0 keeps the 0.3.1 product and deployment targets. It adds
 `Station.observableState()`, bounded waits for `TestRequest`, and step tests
-with `TestStation.send`, `receive` and `finish`. See [API selection](API_STABILITY.md) for tradeoffs.
+with `TestStation.send`, `receive` and `finish`. See the [migration guide](MIGRATION.md) and
+[proposed 1.0 API policy](API_STABILITY.md).
 
 ## Installation
 
