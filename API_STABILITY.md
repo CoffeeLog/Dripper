@@ -1,10 +1,12 @@
-# Preparing for Dripper 1.0
+# Dripper 1.x compatibility policy
 
-## Proposed compatibility boundary
+## Frozen public interface
 
-The candidate keeps the entire 0.5.0 public surface in the single Dripper
-product. The following groups describe adoption choices. All groups would
-receive the same source compatibility commitment in 1.x.
+The 1.0 candidate freezes the public declarations from 0.5.0 in one
+Dripper library. All groups below share the same 1.x source compatibility
+commitment. This includes public initializers, nested types, subscripts,
+protocol requirements, builder methods, enum cases and default arguments.
+Internal symbols accessed through `@testable` are outside this commitment.
 
 | Group | Public API | Decision |
 | --- | --- | --- |
@@ -18,7 +20,12 @@ default policies and observable cancellation behavior as breaking. Review new
 overloads for inference changes and new enum cases for exhaustive switches.
 Deprecate with a documented replacement before removal in a major release.
 This policy covers source packages. It makes no binary compatibility promise.
-Keep Swift 6 tools, iOS 17 and macOS 14 as the proposed minimums.
+The minimums are Swift 6.0 tools, iOS 17 and macOS 14. Raising a minimum
+requires a major release. Swift 5 language mode is tested with Swift 6 tools.
+
+During the RC period, limit changes to fixes, tests and documentation.
+Recheck the public interface against 0.5.0 and the behavior below after
+each fix. Publish a new candidate for any change to a tagged candidate.
 
 ## Interface review against 0.5.0
 
@@ -43,42 +50,8 @@ and continuation storage.
 The installation example stays on 0.4.0 until shipped adoption and minimum-OS
 execution are verified. Select 0.5.0 explicitly to use `start`.
 
-As of 2026-12-18, two app repositories pin 0.5.0, but their public releases
-predate adoption. Compiling and linking for iOS 17 and macOS 14 succeeded.
-Execution on those minimum versions remains unverified.
-
-### Release checks on 2026-12-18
-
-Swift 6.4 on macOS 27.4 reported no API breaks from 0.3.0 to 0.3.1 or
-from 0.3.1 to 0.4.0. The first upgrade changed only licensing and documentation.
-All 27 tests from 0.3.0 passed unchanged against each of the three releases.
-This checks previously exercised behavior. It does not cover every public call.
-The original tag builds also passed for [0.3.0](https://github.com/CoffeeLog/Dripper/actions/runs/49996232388),
-[0.3.1](https://github.com/CoffeeLog/Dripper/actions/runs/50003094920) and
-[0.4.0](https://github.com/CoffeeLog/Dripper/actions/runs/50080993446).
-
-To repeat the behavioral comparison from the repository root, use a fresh
-directory per tag. Keep the old tests fixed while varying the package sources.
-
-```sh
-(
-  set -eu
-  scratch=$(mktemp -d)
-  for tag in 0.3.0 0.3.1 0.4.0; do
-    mkdir "$scratch/$tag"
-    git archive "$tag" Package.swift Sources > "$scratch/package.tar"
-    git archive 0.3.0 Tests > "$scratch/tests.tar"
-    tar -xf "$scratch/package.tar" -C "$scratch/$tag"
-    tar -xf "$scratch/tests.tar" -C "$scratch/$tag"
-    swift test --package-path "$scratch/$tag"
-  done
-)
-```
-
-Before 1.0, record a released app version and resolved dependency revision
-for each adoption path. A development branch or a consumer fixture alone
-does not establish that users received the integration. Record the OS version
-of each test host separately. A deployment target only verifies compilation.
+See the [release checklist](RELEASE_CANDIDATE.md) for verified upgrades,
+external adoption, minimum OS coverage and remaining checks.
 
 ## Phase 6L selection
 
@@ -132,14 +105,13 @@ Dripper 0.4.0 uses the implementation at `4411e51`. The baseline is 0.3.1.
 3. Resolve the candidate from a clean consumer. Verify the resolved commit,
    Swift 6 isolation and a Swift 5 language-mode app. Compare consumer failures
    with the previous version and investigate each new failure.
-4. Check iOS 17 and macOS 14 deployment targets, the single Dripper product
-   and zero external runtime dependencies. Document any change to these limits.
+4. Run `python3 Scripts/check-release.py` on macOS with Xcode to verify
+   the manifest and link the library for both minimum deployment targets.
+   Record actual OS execution separately.
 
 ## 1.0 decision
 
 Require two consecutive releases with no unexpected source or behavior breaks,
 a released consumer outside the package repository using each adoption path,
-and documented migration and cancellation behavior. Review the public
-StateStorage actor, direct writable bindings and test helpers before freezing
-their signatures. Track compiler and minimum-OS coverage separately from
-tests on the latest runtime. A green unit suite alone does not establish 1.0.
+and documented migration and cancellation behavior. Verify the candidate on
+both minimum OS versions and record the compiler and runtime versions.

@@ -26,3 +26,14 @@ public struct Increment: Dripper {
 public func makeStation() -> StationOf<Increment> {
     Station(initialState: Counter()) { Increment() }
 }
+
+@MainActor
+public func startIncrement(_ refresh: RefreshTask, counter: Counter) -> Task<Void, Never>? {
+    refresh.start(policy: .ignoreIfRunning) {
+        1
+    } onSuccess: { amount in
+        counter.count += amount
+    } onFailure: { _ in
+        counter.count = -1
+    }
+}

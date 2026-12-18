@@ -1,7 +1,14 @@
-# Migrating to Dripper 0.5.0
+# Migrating to Dripper
 
 Keep the Dripper product and import. Swift 6 tools are required. A client
 target can use Swift 5 language mode with that toolchain.
+
+## From 0.5.0 to the 1.0 candidate
+
+No public call sites need to change. An unhandled `CancellationError` from
+`Effect.run` no longer logs a fault. An explicit `catch` still receives it.
+Use the [candidate installation guide](RELEASE_CANDIDATE.md#installation)
+to test a specific revision before changing a production dependency.
 
 ## From 0.4.0
 
