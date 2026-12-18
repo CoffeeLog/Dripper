@@ -1,5 +1,71 @@
 # Preparing for Dripper 1.0
 
+## Proposed compatibility boundary
+
+The candidate keeps the entire 0.4.0 public surface in the single Dripper
+product. The following groups describe adoption choices. All groups would
+receive the same source compatibility commitment in 1.x.
+
+| Group | Public API | Decision |
+| --- | --- | --- |
+| Store utilities | RefreshTask and Policy, ProjectionTask, RuntimeClient | Adopt independently. Use RefreshTask when the caller can await the operation. |
+| Action-driven features | Station, StationState, StationOf, Dripper, DripperOf, Drip, DripperBuilder, Effect, Pour | Keep both reducer initializers and builder composition. Use when explicit transitions help. |
+| Storage and bindings | StateStorage, Station.state, dynamic members, both bind overloads | Preserve actor identity and writable access. Prefer action bindings for validated writes. |
+| Testing | TestRuntime, TestRequest, TestRequestTimeout, TestStation, TestStationError | Keep in the same product. Prefer bounded waits. Retain the no-argument overload for source compatibility. |
+
+For 1.x, treat removals, new isolation or generic requirements, changes to
+default policies and observable cancellation behavior as breaking. Review new
+overloads for inference changes and new enum cases for exhaustive switches.
+Deprecate with a documented replacement before removal in a major release.
+This policy covers source packages. It makes no binary compatibility promise.
+Keep Swift 6 tools, iOS 17 and macOS 14 as the proposed minimums.
+
+## Evidence and open gates
+
+- The 0.4.0 migration requires no new dependency for an existing Dripper client.
+  See [Migration](MIGRATION.md) for older clients and behavior checks.
+- In a feature-flag store, moving synchronous state into Station increased
+  code and allocations. Keep existing observable stores when utilities suffice.
+- In an independent macOS package, TestRequest removed custom polling and
+  continuation storage. RefreshTask still needed a wrapper task for a synchronous
+  entry point. A trial in a checkout supplies compatibility evidence only.
+- The public API review is complete. The release checks below cover two
+  consecutive upgrades. Keep 0.4.0 as the installation example until there
+  is evidence of shipped adoption and minimum-OS execution.
+
+### Release checks on 2026-12-18
+
+Swift 6.4 on macOS 27.4 reported no API breaks from 0.3.0 to 0.3.1 or
+from 0.3.1 to 0.4.0. The first upgrade changed only licensing and documentation.
+All 27 tests from 0.3.0 passed unchanged against each of the three releases.
+This checks previously exercised behavior. It does not cover every public call.
+The original tag builds also passed for [0.3.0](https://github.com/CoffeeLog/Dripper/actions/runs/49996232388),
+[0.3.1](https://github.com/CoffeeLog/Dripper/actions/runs/50003094920) and
+[0.4.0](https://github.com/CoffeeLog/Dripper/actions/runs/50080993446).
+
+To repeat the behavioral comparison from the repository root, use a fresh
+directory per tag. Keep the old tests fixed while varying the package sources.
+
+```sh
+(
+  set -eu
+  scratch=$(mktemp -d)
+  for tag in 0.3.0 0.3.1 0.4.0; do
+    mkdir "$scratch/$tag"
+    git archive "$tag" Package.swift Sources > "$scratch/package.tar"
+    git archive 0.3.0 Tests > "$scratch/tests.tar"
+    tar -xf "$scratch/package.tar" -C "$scratch/$tag"
+    tar -xf "$scratch/tests.tar" -C "$scratch/$tag"
+    swift test --package-path "$scratch/$tag"
+  done
+)
+```
+
+Before 1.0, record a released app version and resolved dependency revision
+for each adoption path. A development branch or a consumer fixture alone
+does not establish that users received the integration. Record the OS version
+of each test host separately. A deployment target only verifies compilation.
+
 ## Phase 6L selection
 
 Dripper 0.4.0 uses the implementation at `4411e51`. The baseline is 0.3.1.
@@ -46,7 +112,8 @@ Dripper 0.4.0 uses the implementation at `4411e51`. The baseline is 0.3.1.
    source breaks. Include a migration example for every intentional break.
 2. Run `swift test` and `swift test -c release`. Test the independent SearchDemo
    and ReadingList packages with `swift test --package-path Examples/<name>`.
-   Build Counter to cover the original result builder and bindings.
+   Run `swift test --package-path Tests/Compatibility` to exercise Swift 5
+   and 6 clients without testable imports. Build Counter for SwiftUI integration.
 3. Resolve the candidate from a clean consumer. Verify the resolved commit,
    Swift 6 isolation and a Swift 5 language-mode app. Compare consumer failures
    with the previous version and investigate each new failure.
