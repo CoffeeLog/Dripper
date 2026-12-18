@@ -42,9 +42,17 @@ public final class RefreshTask {
         await task?.value
     }
 
-    // Register synchronously so a following Station action can replace or cancel this request.
+    /// Registers work immediately, even from a synchronous main-actor callback.
+    /// Returns nil for a suppressed duplicate. Await the handle for completion.
+    ///
+    /// For the current request, onFinish runs after isRunning clears and before
+    /// result delivery, including when the operation throws CancellationError.
+    /// Starting another request there suppresses the previous result.
+    /// Replacement and cancel() invalidate all callbacks, including onFinish.
+    /// Cancelling the handle alone requests cooperative cancellation and leaves
+    /// isRunning true until the task finishes. Use cancel() for immediate reset.
     @discardableResult
-    func start<Value>(
+    public func start<Value>(
         policy: Policy,
         operation: @escaping @MainActor () async throws -> Value,
         onSuccess: @escaping @MainActor (Value) -> Void,
@@ -57,9 +65,9 @@ public final class RefreshTask {
         let request = generation
         current?.cancel()
         let task = Task { @MainActor [weak self] in
-            guard !Task.isCancelled else { return }
             let result: Result<Value, any Error>
             do {
+                try Task.checkCancellation()
                 result = .success(try await operation())
             } catch {
                 result = .failure(error)
@@ -68,7 +76,7 @@ public final class RefreshTask {
             guard let self, self.generation == request else { return }
             self.current = nil
             onFinish()
-            guard !Task.isCancelled else { return }
+            guard self.generation == request, !Task.isCancelled else { return }
             switch result {
             case .success(let value):
                 onSuccess(value)

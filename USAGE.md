@@ -53,6 +53,42 @@ final class SearchStore {
   client. Return data and apply it in the synchronous main-actor callbacks.
   `CancellationError` is silent. Replacement cannot undo writes or other side effects.
 
+### Starting from a synchronous callback
+
+On the development branch, use `start` from a main-actor button handler or
+delegate method. The released 0.4.0 package supports `run` for async callers.
+For the SearchStore above, this method can live inside the class:
+
+```swift
+func submit(_ query: String) {
+    error = nil
+    guard !query.isEmpty else {
+        stop()
+        results = []
+        return
+    }
+    refresh.start(policy: .replace) { [fetch] in
+        try await fetch(query)
+    } onSuccess: { [weak self] in
+        self?.results = $0
+    } onFailure: { [weak self] in
+        self?.error = $0
+    }
+}
+```
+
+Registration is synchronous. A second submission can replace the first
+before its operation starts. A suppressed duplicate returns nil. Tests can
+await the returned task's value to wait for that particular operation.
+
+Prefer observing `isRunning`. If you mirror loading state, the optional
+`onFinish` callback runs after it clears and before success or failure.
+It also runs for an operation that throws CancellationError. A replacement
+or `refresh.cancel()` invalidates all callbacks for the previous request.
+Clear any mirrored state yourself on explicit cancellation. Cancelling only
+the returned task leaves the request registered until its operation returns.
+Avoid retaining the store from closures that can stay suspended indefinitely.
+
 ### Run the search example
 
 The [SearchDemo](Examples/SearchDemo) SwiftUI app runs on macOS 14 or later

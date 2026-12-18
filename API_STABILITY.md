@@ -8,7 +8,7 @@ receive the same source compatibility commitment in 1.x.
 
 | Group | Public API | Decision |
 | --- | --- | --- |
-| Store utilities | RefreshTask and Policy, ProjectionTask, RuntimeClient | Adopt independently. Use RefreshTask when the caller can await the operation. |
+| Store utilities | RefreshTask and Policy, ProjectionTask, RuntimeClient | Adopt independently. Use run for async callers and start for synchronous entry points on the development branch. |
 | Action-driven features | Station, StationState, StationOf, Dripper, DripperOf, Drip, DripperBuilder, Effect, Pour | Keep both reducer initializers and builder composition. Use when explicit transitions help. |
 | Storage and bindings | StateStorage, Station.state, dynamic members, both bind overloads | Preserve actor identity and writable access. Prefer action bindings for validated writes. |
 | Testing | TestRuntime, TestRequest, TestRequestTimeout, TestStation, TestStationError | Keep in the same product. Prefer bounded waits. Retain the no-argument overload for source compatibility. |
@@ -27,8 +27,9 @@ Keep Swift 6 tools, iOS 17 and macOS 14 as the proposed minimums.
 - In a feature-flag store, moving synchronous state into Station increased
   code and allocations. Keep existing observable stores when utilities suffice.
 - In an independent macOS package, TestRequest removed custom polling and
-  continuation storage. RefreshTask still needed a wrapper task for a synchronous
-  entry point. A trial in a checkout supplies compatibility evidence only.
+  continuation storage. The 0.4.0 API needed a wrapper task for a synchronous
+  entry point. The proposed start method registers the request directly.
+  A trial in a checkout supplies compatibility evidence only.
 - The public API review is complete. The release checks below cover two
   consecutive upgrades. Keep 0.4.0 as the installation example until there
   is evidence of shipped adoption and minimum-OS execution.
