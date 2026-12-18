@@ -3,10 +3,10 @@
 Keep the Dripper product and import. Swift 6 tools are required. A client
 target can use Swift 5 language mode with that toolchain.
 
-## After 1.0.0 (unreleased)
+## From 1.0.0 to 1.1.0
 
-Existing calls still work. Keep the dependency on a local checkout when
-trying these additions until a release includes them.
+Existing calls still work. If you pin the exact version, change it to
+`1.1.0` and resolve dependencies again.
 
 - Replace a constant date closure paired with `UUID.init` with
   `RuntimeClient.fixedTime(date)`. Keep `fixed(now:uuids:)` for deterministic IDs.

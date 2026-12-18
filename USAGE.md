@@ -1,7 +1,7 @@
 # Using Dripper
 
-This guide follows the working branch. `fixedTime`, `init(onRunningChange:)`,
-`respond(with:timeout:)` and the expanded mismatch message are unreleased.
+Dripper 1.1.0 adds `fixedTime`, `init(onRunningChange:)`,
+`respond(with:timeout:)` and the expanded mismatch message.
 For version 1.0.0, use the [tagged guide](https://github.com/CoffeeLog/Dripper/blob/1.0.0/USAGE.md).
 
 ## Choosing a starting point

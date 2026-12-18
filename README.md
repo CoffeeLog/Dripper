@@ -13,7 +13,7 @@ Requires Swift 6, iOS 17+ or macOS 14+.
 Add the package in Xcode or Swift Package Manager, then link the `Dripper` product.
 
 ```swift
-.package(url: "https://github.com/CoffeeLog/Dripper.git", exact: "1.0.0")
+.package(url: "https://github.com/CoffeeLog/Dripper.git", exact: "1.1.0")
 ```
 
 ## A simple counter
