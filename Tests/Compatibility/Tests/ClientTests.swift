@@ -46,3 +46,15 @@ import Testing
     }
     try await station.finish()
 }
+
+@MainActor
+@Test func swiftFiveCallerRegistersBeforeReturning() async throws {
+    let refresh = RefreshTask()
+    let counter = Counter()
+    let first = try #require(startIncrement(refresh, counter: counter))
+    #expect(refresh.isRunning)
+    #expect(startIncrement(refresh, counter: counter) == nil)
+    await first.value
+    #expect(counter.count == 1)
+    #expect(!refresh.isRunning)
+}
