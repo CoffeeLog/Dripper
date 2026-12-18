@@ -122,7 +122,14 @@ extension TestStation {
         timeout: Duration = .seconds(5),
         assert check: (State) throws -> Void = { _ in }
     ) async throws where Action: Equatable {
-        try await receive(timeout: timeout, matching: { $0 == expected }, assert: check)
+        try await waitForResponseOrCompletion(timeout)
+        guard let next = responses.first else { throw TestStationError.missingAction }
+        guard next == expected else {
+            throw TestStationError.unexpectedAction(
+                "Expected \(String(reflecting: expected)), received \(String(reflecting: next))"
+            )
+        }
+        try consume(next, assert: check)
     }
 
     public func receive(
@@ -133,6 +140,10 @@ extension TestStation {
         try await waitForResponseOrCompletion(timeout)
         guard let next = responses.first else { throw TestStationError.missingAction }
         guard matches(next) else { throw TestStationError.unexpectedAction(String(reflecting: next)) }
+        try consume(next, assert: check)
+    }
+
+    private func consume(_ next: Action, assert check: (State) throws -> Void) throws {
         responses.removeFirst()
         if responses.isEmpty { responses = [] }
         reduce(next)

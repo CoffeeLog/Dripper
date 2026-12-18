@@ -13,7 +13,7 @@ Requires Swift 6, iOS 17+ or macOS 14+.
 Add the package in Xcode or Swift Package Manager, then link the `Dripper` product.
 
 ```swift
-.package(url: "https://github.com/CoffeeLog/Dripper.git", exact: "1.0.0")
+.package(url: "https://github.com/CoffeeLog/Dripper.git", exact: "1.1.0")
 ```
 
 ## A simple counter
@@ -49,6 +49,7 @@ struct CounterView: View {
 Each tap sends `.increment`. SwiftUI observes the updated count.
 Returning `.none` means the action has no further work to do.
 
+[Choose between a store and a Station](USAGE.md#choosing-a-starting-point).
 In an existing store, use [RefreshTask.run](USAGE.md#refreshing-an-observable-store) from async functions and [RefreshTask.start](Examples/SearchDemo) from synchronous callbacks.
 
 [Usage guide](USAGE.md) · [Examples](Examples) · [Migration](MIGRATION.md) · [API policy](API_STABILITY.md) · [MIT license](LICENSE)

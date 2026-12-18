@@ -19,6 +19,20 @@ struct SearchStoreTests {
         #expect(!store.failed)
     }
 
+    @Test func leavingReleasesStoreWhileClientIgnoresCancellation() async throws {
+        let pending = TestRequest<[String]>()
+        var store: SearchStore? = SearchStore { _ in try await pending.fetch() }
+        let isReleased = { [weak store] in store == nil }
+        let task = try #require(store?.search("tea"))
+        try await pending.waitUntilStarted(timeout: .seconds(5))
+        store?.stop()
+        store = nil
+        #expect(isReleased())
+        pending.finish(.success(["Tea"]))
+        await task.value
+        #expect(pending.wasCancelled)
+    }
+
     @Test(arguments: ["co", "", " ", "leave"])
     func lateResponseIsIgnored(query: String) async throws {
         let pending = TestRequest<[String]>()

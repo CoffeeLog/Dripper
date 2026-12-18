@@ -52,7 +52,11 @@ struct TestStationStepsTests {
     @Test func consumptionIsExplicitAndOrdered() async throws {
         let station = make(TestRequest())
         try station.send(.burst)
-        await #expect(throws: TestStationError.self) { try await station.receive(.value(2)) }
+        let expected = String(reflecting: Action.value(2))
+        let actual = String(reflecting: Action.value(1))
+        await #expect(throws: TestStationError.unexpectedAction("Expected \(expected), received \(actual)")) {
+            try await station.receive(.value(2))
+        }
         #expect(station.state.values.isEmpty)
         try await station.receive(.value(1))
         await #expect(throws: TestStationError.self) { try await station.finish() }
