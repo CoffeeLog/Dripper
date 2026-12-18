@@ -52,7 +52,7 @@ struct SearchView: View {
         }
         .padding(28)
         .frame(width: 420, height: 490)
-        .task(id: query) { await store.search(query) }
+        .onChange(of: query, initial: true) { store.search(query) }
         .onDisappear { store.stop() }
     }
 }

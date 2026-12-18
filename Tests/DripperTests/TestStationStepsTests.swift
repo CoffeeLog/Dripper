@@ -62,6 +62,38 @@ struct TestStationStepsTests {
         await #expect(throws: TestStationError.missingAction) { try await station.receive(.start) }
     }
 
+    @Test func cancellingReceiveLeavesTheRefreshAvailable() async throws {
+        let request = TestRequest<Int>()
+        let station = make(request)
+        try station.send(.start)
+        try await request.waitUntilStarted(timeout: .seconds(5))
+        let waiter = Task { try await station.receive(.value(7)) }
+        waiter.cancel()
+        await #expect(throws: CancellationError.self) { try await waiter.value }
+
+        request.finish(.success(7))
+        try await station.receive(.value(7))
+        try await station.finish()
+        #expect(!request.wasCancelled)
+        #expect(station.state.values == [7])
+    }
+
+    @Test func runPreservesExplicitCancellationHandling() async throws {
+        let station = TestStation<Model, Action>(initialState: Model()) { state, action in
+            if case .value(let value) = action {
+                state.values.append(value)
+                return .none
+            }
+            return .run { _ in throw CancellationError() } catch: { error, pour in
+                if error is CancellationError { pour(.value(1)) }
+            }
+        }
+        try station.send(.start)
+        try await station.receive(.value(1))
+        try await station.finish()
+        #expect(station.state.values == [1])
+    }
+
     @Test func cancellationStillRequiresCompletion() async throws {
         let request = TestRequest<Int>()
         let station = make(request)

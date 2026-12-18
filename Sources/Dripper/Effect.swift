@@ -76,6 +76,8 @@ extension Effect {
 
     // MARK: Static Functions
 
+    /// An explicit error handler receives all thrown errors, including CancellationError.
+    /// Without a handler, only non-cancellation errors are logged as faults.
     public static func run(
         blend: @Sendable @escaping (_ pour: Pour<Action>) async throws -> Void,
         catch errorHandler: (@Sendable (_ error: any Error, _ pour: Pour<Action>) async -> Void)? = nil,
@@ -87,6 +89,7 @@ extension Effect {
                 try await blend(pour)
             } catch {
                 guard let errorHandler else {
+                    if error is CancellationError { return }
                     os_log(
                         .fault,
                         """

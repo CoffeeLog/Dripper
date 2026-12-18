@@ -55,8 +55,8 @@ final class SearchStore {
 
 ### Starting from a synchronous callback
 
-On the development branch, use `start` from a main-actor button handler or
-delegate method. The released 0.4.0 package supports `run` for async callers.
+In 0.5.0 or later, use `start` from a main-actor button handler or delegate
+method. Keep `run` when the caller already awaits completion.
 For the SearchStore above, this method can live inside the class:
 
 ```swift
@@ -92,7 +92,7 @@ Avoid retaining the store from closures that can stay suspended indefinitely.
 ### Run the search example
 
 The [SearchDemo](Examples/SearchDemo) SwiftUI app runs on macOS 14 or later
-and uses the local Dripper package without a backend. From the repository root:
+and uses `start` in a synchronous SwiftUI `onChange` handler. From the repository root:
 
 ```sh
 swift run --package-path Examples/SearchDemo SearchDemo
@@ -192,7 +192,7 @@ directly on a class model. This returns the original instance. SwiftUI tracks
 the properties that the view reads. Read the model again when switching to a
 different station. On 0.3.1, keep using `station.count` or the original model.
 
-In 0.4.0, synchronous reductions and direct model reads do not allocate
+Since 0.4.0, synchronous reductions and direct model reads do not allocate
 a StateStorage actor. Accessing `state`, reading or writing dynamic members,
 using a binding, or starting the first run or refresh creates that storage.
 Later operations share it. Cancelling an unknown ID does not create storage.
@@ -283,14 +283,19 @@ func searchFeature<State: StationState>(
 
 Each station owns its request IDs. Use `.ignoreIfRunning` to drop duplicates.
 Replacement and explicit cancellation suppress late successes and failures.
-CancellationError produces no action. The operation must return data without
-mutating state directly. Use `.run` for streams that emit multiple actions.
+A refresh that throws `CancellationError` produces no action. Return data
+from the operation and mutate state in the reducer.
+
+Use `.run` for streams that emit multiple actions. Its explicit `catch`
+handler receives all errors, including `CancellationError`. Return early
+there if cancellation needs no cleanup. A cancelled task cannot emit
+through `Pour`. The keyed `.cancel(id:)` applies only to `.refresh`.
 
 Route a child action explicitly in the parent reducer with
 `child.drip(state.child, action)?.map(ParentAction.child) ?? .none`.
 Mapping preserves IDs. Prefix IDs for sibling instances in the same station.
 Use `TestStation.pour` for a final assertion after finite effects drain.
-In 0.4.0, use a separate test station to inspect intermediate states.
+Use a separate test station to inspect intermediate states.
 
 ```swift
 try station.send(.load) { state in

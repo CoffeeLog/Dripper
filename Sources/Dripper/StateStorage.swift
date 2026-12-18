@@ -2,16 +2,11 @@ import Foundation
 
 /// State reads, binding writes and reductions all run on the main actor.
 @dynamicMemberLookup
-public actor StateStorage<State: Sendable, Action: Sendable>: StateYieldPolicy {
+public actor StateStorage<State: Sendable, Action: Sendable> {
     private let reduce: @MainActor @Sendable (State, Action) -> Effect<Action>
     @MainActor let state: State
     @MainActor private var tasks: [UUID: Task<Void, Never>] = [:]
     @MainActor private var refreshes: [String: RefreshTask] = [:]
-
-    init(initialState state: State, dripper: some Dripper<State, Action>) {
-        self.state = state
-        self.reduce = { state, action in dripper.drip(state, action) ?? .none }
-    }
 
     init(
         initialState state: State,
@@ -39,7 +34,7 @@ public actor StateStorage<State: Sendable, Action: Sendable>: StateYieldPolicy {
     }
 
     @MainActor
-    func pour(_ action: Action) {
+    private func pour(_ action: Action) {
         execute(reduce(state, action))
     }
 
