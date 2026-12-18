@@ -3,16 +3,30 @@
 Keep the Dripper product and import. Swift 6 tools are required. A client
 target can use Swift 5 language mode with that toolchain.
 
-## From 0.5.0 to the 1.0 candidate
+## After 1.0.0 (unreleased)
+
+Existing calls still work. Keep the dependency on a local checkout when
+trying these additions until a release includes them.
+
+- Replace a constant date closure paired with `UUID.init` with
+  `RuntimeClient.fixedTime(date)`. Keep `fixed(now:uuids:)` for deterministic IDs.
+- For a separate loading flag, move the writes on start, finish and cancel
+  to [one running-state callback](USAGE.md#ownership-and-cancellation).
+- Combine a test's adjacent wait and finish with `try await request.respond(with: result)`.
+- The string carried by `unexpectedAction` for an Equatable mismatch now
+  includes both actions. Update exact diagnostic snapshots if necessary.
+
+## From 0.5.0 to 1.0.0
 
 No public call sites need to change. An unhandled `CancellationError` from
 `Effect.run` no longer logs a fault. An explicit `catch` still receives it.
-Use the [candidate installation guide](RELEASE_CANDIDATE.md#installation)
-to test a specific revision before changing a production dependency.
+Set the [package requirement](README.md#installation) to `exact: "1.0.0"`
+and resolve dependencies. Clients testing `1.0.0-rc.1` can switch to the
+stable tag at the same commit.
 
 ## From 0.4.0
 
-Set the package requirement to `exact: "0.5.0"` and resolve dependencies.
+Set the package requirement to `exact: "1.0.0"` and resolve dependencies.
 Existing async calls to `run` need no changes. If a synchronous callback
 creates a task solely to call `run`, use [start](USAGE.md#starting-from-a-synchronous-callback)
 to register the request before returning. Keep any separate cancellation
@@ -24,7 +38,7 @@ state, clear it explicitly when cancelling the refresh.
 
 ## From 0.3.0 or 0.3.1
 
-Update the package requirement to `exact: "0.5.0"` and resolve dependencies.
+Update the package requirement to `exact: "1.0.0"` and resolve dependencies.
 Existing calls can stay in place. Make the following changes independently.
 
 ### Bound test waits

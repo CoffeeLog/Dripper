@@ -120,4 +120,55 @@ struct RefreshStartTests {
             #expect(isReleased())
         }
     }
+
+    @Test func runningChangesOnlyWhenBusyStateChanges() async throws {
+        var changes: [Bool] = []
+        let refresh = RefreshTask { changes.append($0) }
+        let request = TestRequest<Int>()
+        let first = refresh.start(policy: .replace, operation: request.fetch) { _ in
+            Issue.record("Stale success")
+        } onFailure: { _ in Issue.record("Stale failure") }
+        try await request.waitUntilStarted(timeout: .seconds(5))
+        let duplicate = refresh.start(policy: .ignoreIfRunning) { 0 }
+            onSuccess: { _ in } onFailure: { _ in }
+        #expect(duplicate == nil)
+        let last = refresh.start(policy: .replace) { 1 } onSuccess: { _ in
+            #expect(changes == [true, false])
+        } onFailure: { _ in Issue.record("Unexpected failure") }
+        #expect(changes == [true])
+        request.finish(.success(0))
+        await first?.value
+        await last?.value
+        refresh.cancel()
+        #expect(changes == [true, false])
+    }
+
+    @Test func runningObserverCanInvalidateDelivery() async {
+        @MainActor final class Owner {
+            var changes: [Bool] = []
+            lazy var refresh: RefreshTask = RefreshTask { [weak self] running in
+                self?.changes.append(running)
+                if !running { self?.refresh.cancel() }
+            }
+        }
+        let owner = Owner()
+        let task = owner.refresh.start(policy: .replace) { 1 }
+            onSuccess: { _ in Issue.record("Invalidated success") }
+            onFailure: { _ in Issue.record("Unexpected failure") }
+            onFinish: { Issue.record("Invalidated finish") }
+        await task?.value
+        #expect(owner.changes == [true, false])
+    }
+
+    @Test func explicitCancellationClearsMirroredLoadingImmediately() async {
+        var changes: [Bool] = []
+        let refresh = RefreshTask { changes.append($0) }
+        let task = refresh.start(policy: .replace) { 1 }
+            onSuccess: { _ in Issue.record("Unexpected result") }
+            onFailure: { _ in Issue.record("Unexpected failure") }
+        refresh.cancel()
+        #expect(changes == [true, false])
+        await task?.value
+        #expect(changes == [true, false])
+    }
 }

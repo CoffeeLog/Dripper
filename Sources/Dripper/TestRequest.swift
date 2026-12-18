@@ -78,6 +78,17 @@ public final class TestRequest<Value: Sendable> {
         try Task.checkCancellation()
     }
 
+    /// Wait for fetch and complete it in the same main-actor turn.
+    /// A timeout or cancellation of this waiter leaves the request available.
+    public func respond(
+        with result: Result<Value, any Error>,
+        timeout: Duration = .seconds(5)
+    ) async throws {
+        try await waitUntilStarted(timeout: timeout)
+        guard pending != nil else { throw TestRequestError.alreadyFinished }
+        finish(result)
+    }
+
     /// Call exactly once after `waitUntilStarted()`, including for cancelled requests.
     public func finish(_ result: Result<Value, any Error>) {
         guard let pending else {
@@ -86,4 +97,8 @@ public final class TestRequest<Value: Sendable> {
         self.pending = nil
         pending.resume(with: result)
     }
+}
+
+public enum TestRequestError: Error, Equatable {
+    case alreadyFinished
 }

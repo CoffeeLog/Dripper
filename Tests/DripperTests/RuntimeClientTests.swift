@@ -51,4 +51,12 @@ struct RuntimeClientTests {
         #expect(consumed == Set(ids))
         #expect(clock.client.nowMilliseconds() == 100000)
     }
+
+    @Test func fixedTimeKeepsLiveIdentifiers() {
+        let date = Date(timeIntervalSince1970: 123)
+        let runtime = RuntimeClient.fixedTime(date)
+        #expect(runtime.now() == date)
+        #expect(runtime.makeUUID() != runtime.makeUUID())
+        #expect(runtime.nowMilliseconds() == 123_000)
+    }
 }

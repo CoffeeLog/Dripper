@@ -49,6 +49,7 @@ struct CounterView: View {
 Each tap sends `.increment`. SwiftUI observes the updated count.
 Returning `.none` means the action has no further work to do.
 
+[Choose between a store and a Station](USAGE.md#choosing-a-starting-point).
 In an existing store, use [RefreshTask.run](USAGE.md#refreshing-an-observable-store) from async functions and [RefreshTask.start](Examples/SearchDemo) from synchronous callbacks.
 
 [Usage guide](USAGE.md) · [Examples](Examples) · [Migration](MIGRATION.md) · [API policy](API_STABILITY.md) · [MIT license](LICENSE)

@@ -14,7 +14,15 @@ public final class RefreshTask {
     private var current: Task<Void, Never>?
     @ObservationIgnored private var generation: UInt = 0
 
-    public init() {}
+    private let onRunningChange: (@MainActor (Bool) -> Void)?
+
+    public init() { onRunningChange = nil }
+
+    /// Mirror transitions for stores that cannot observe isRunning directly.
+    /// Replacement keeps loading active. Capture the owning store weakly.
+    public init(onRunningChange: @escaping @MainActor (Bool) -> Void) {
+        self.onRunningChange = onRunningChange
+    }
 
     /// Indicates whether a request can still deliver a result.
     public var isRunning: Bool { current != nil }
@@ -24,6 +32,7 @@ public final class RefreshTask {
         generation &+= 1
         let previous = current
         current = nil
+        if previous != nil { onRunningChange?(false) }
         previous?.cancel()
     }
 
@@ -75,6 +84,8 @@ public final class RefreshTask {
 
             guard let self, self.generation == request else { return }
             self.current = nil
+            self.onRunningChange?(false)
+            guard self.generation == request else { return }
             onFinish()
             guard self.generation == request, !Task.isCancelled else { return }
             switch result {
@@ -86,7 +97,9 @@ public final class RefreshTask {
                 onFailure(error)
             }
         }
+        let wasRunning = isRunning
         current = task
+        if !wasRunning { onRunningChange?(true) }
         return task
     }
 }

@@ -1,5 +1,24 @@
 # Using Dripper
 
+This guide follows the working branch. `fixedTime`, `init(onRunningChange:)`,
+`respond(with:timeout:)` and the expanded mismatch message are unreleased.
+For version 1.0.0, use the [tagged guide](https://github.com/CoffeeLog/Dripper/blob/1.0.0/USAGE.md).
+
+## Choosing a starting point
+
+Keep an existing observable store when its methods already express the feature's
+rules. Add a `RefreshTask` for competing requests, a `RuntimeClient` for time
+and IDs, or a `ProjectionTask` for repeated invalidations. Each works independently.
+
+Use `Station` when several inputs change the same state and you want to review
+the transitions together. For example, reload starts loading, cancellation
+clears it, and only an accepted response changes the last update time.
+A reducer makes that sequence explicit and lets `TestStation` check each step.
+
+Compare [SearchDemo and ReadingList](Examples/README.md) before changing
+an existing store. Both handle late responses. Only ReadingList represents
+those transitions as actions.
+
 ## Refreshing an observable store
 
 One `RefreshTask` owns one logical request. Use separate instances for unrelated
@@ -55,7 +74,7 @@ final class SearchStore {
 
 ### Starting from a synchronous callback
 
-In 0.5.0 or later, use `start` from a main-actor button handler or delegate
+Use `start` from a main-actor button handler or delegate
 method. Keep `run` when the caller already awaits completion.
 For the SearchStore above, this method can live inside the class:
 
@@ -81,13 +100,51 @@ Registration is synchronous. A second submission can replace the first
 before its operation starts. A suppressed duplicate returns nil. Tests can
 await the returned task's value to wait for that particular operation.
 
-Prefer observing `isRunning`. If you mirror loading state, the optional
-`onFinish` callback runs after it clears and before success or failure.
-It also runs for an operation that throws CancellationError. A replacement
-or `refresh.cancel()` invalidates all callbacks for the previous request.
-Clear any mirrored state yourself on explicit cancellation. Cancelling only
-the returned task leaves the request registered until its operation returns.
-Avoid retaining the store from closures that can stay suspended indefinitely.
+### Ownership and cancellation
+
+Keep the refresh on the object that decides when results expire. For a search
+screen, call `stop()` on disappearance. For a shared store, cancel on sign-out
+or account change so a single view leaving does not interrupt other observers.
+
+| Event | Loading state | Callbacks for that request |
+| --- | --- | --- |
+| Caller awaiting `run` is cancelled | The request continues | Normal delivery unless invalidated |
+| `refresh.cancel()` | Clears immediately | None after cancellation |
+| A new request replaces it | Tracks the replacement | No further callbacks for the old request |
+| Only the handle from `start` is cancelled | Clears when the task exits | Only `onFinish` if still current |
+| Operation throws `CancellationError` | Clears when the task exits | Only `onFinish` if still current |
+
+Observe `isRunning` when possible. For a store that publishes its own flag,
+use `init(onRunningChange:)` to mirror transitions. This callback runs on
+the main actor. Registration sets the flag immediately. A replacement keeps
+it true, and an explicit cancel clears it even when the operation ignores
+cancellation. Suppressed duplicates do not trigger the callback.
+
+```swift
+import Combine
+import Dripper
+
+@MainActor
+final class RepositoryStore: ObservableObject {
+    @Published private(set) var isLoading = false
+    private lazy var refresh = RefreshTask { [weak self] running in
+        self?.isLoading = running
+    }
+}
+```
+
+The running-state callback fires before per-request callbacks. If it starts
+another request or calls `cancel()` when loading clears, the old request
+cannot deliver any remaining callbacks. For a current request,
+`onFinish` runs after loading clears and before result delivery. Starting a new
+request there suppresses the previous result. Use the success and failure
+callbacks to apply results.
+
+Capture the client and input values in the operation. Capture the store weakly
+in callbacks. Unwrapping a weak store before a long `await` can keep it alive
+until the operation returns. Cancellation cannot force a client to resume.
+The [screen lifetime test](Examples/SearchDemo/Tests/SearchStoreTests.swift)
+releases the store while the client still holds a response.
 
 ### Run the search example
 
@@ -125,19 +182,40 @@ Clients from the same runtime share a thread-safe UUID queue. Supply one UUID
 per expected call. Exhaustion fails a precondition. Advancing the wall clock
 does not wake sleeping tasks.
 
+Use `fixedTime` when the timestamp matters but the test needs fresh UUIDs.
+Use `fixed(now:uuids:)` for a known sequence of identifiers.
+
+```swift
+import Dripper
+import Foundation
+
+let runtime = RuntimeClient.fixedTime(Date(timeIntervalSince1970: 100))
+assert(runtime.nowMilliseconds() == 100_000)
+assert(runtime.makeUUID() != runtime.makeUUID())
+```
+
+Create a fresh clock per test when time changes. The
+[ReadingList tests](Examples/ReadingList/Tests/ReadingListTests.swift)
+share a station factory across scenarios. Each test gets its own clock
+and supplies only the fetch behavior it needs.
+
 ## Testing asynchronous work
 
 `TestRequest<Value>` lets a main-actor test decide when a single request returns.
 Inject `request.fetch` into the client and start the operation in a task.
 
 ```swift
-// On 0.3.1 use await request.waitUntilStarted().
 let request = TestRequest<Int>()
 let caller = Task { try await request.fetch() }
-try await request.waitUntilStarted(timeout: .seconds(5))
-request.finish(.success(42))
+try await request.respond(with: .success(42))
 let value = try await caller.value
 ```
+
+`respond(with:timeout:)` waits up to five seconds by default, then completes
+the request as soon as it starts. A second response throws
+`TestRequestError.alreadyFinished`. Use the separate `waitUntilStarted(timeout:)`
+and `finish` calls when the test needs to inspect loading or cancel before
+the response arrives.
 
 The timeout applies only to the start of `fetch()`. A zero or negative
 duration checks immediately. If the request has not started by the deadline,
@@ -146,7 +224,7 @@ Cancelling the waiting task throws `CancellationError`. Each wait is independent
 Neither outcome cancels the request. You can wait again.
 The original `await request.waitUntilStarted()` has no deadline.
 
-Once the request starts, call `finish(.success(value))` or
+When using the two-step form, call `finish(.success(value))` or
 `finish(.failure(error))` exactly once, even when the fetching task was
 cancelled. Await the caller before checking `wasCancelled`. The
 [search tests](Examples/SearchDemo/Tests/SearchStoreTests.swift) use this
@@ -310,7 +388,8 @@ try await station.finish()
 
 `send` reduces synchronously. Effects run concurrently, but only `receive`
 applies their emitted actions. Consume pending responses before sending more
-input. A mismatch leaves the next response queued. For actions without
+input. An Equatable mismatch reports the expected and received actions in
+`TestStationError.unexpectedAction` and leaves the response queued. For actions without
 Equatable conformance, use `receive(matching:)`. Both `receive` and `finish`
 wait up to five seconds by default. Pass `timeout:` to change this limit.
 A timeout ends the wait and leaves the effects running. Call `finish` to check
@@ -332,4 +411,4 @@ projection.schedule { [weak self] in
 }
 ```
 
-See the [API stability checklist](API_STABILITY.md) for compatibility checks and the criteria for 1.0.
+See the [1.x compatibility policy](API_STABILITY.md) for release checks.

@@ -13,6 +13,11 @@ public struct RuntimeClient: Sendable {
 
     public static let live = Self(now: { Date() }, makeUUID: { UUID() })
 
+    /// Freeze only the clock. Each identifier still comes from the live UUID generator.
+    public static func fixedTime(_ date: Date) -> Self {
+        Self(now: { date }, makeUUID: live.makeUUID)
+    }
+
     /// Unix milliseconds, truncating fractional milliseconds toward zero.
     public func nowMilliseconds() -> Int {
         Int(now().timeIntervalSince1970 * 1_000)

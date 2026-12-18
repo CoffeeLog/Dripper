@@ -2,7 +2,7 @@
 
 ## Frozen public interface
 
-The 1.0 candidate freezes the public declarations from 0.5.0 in one
+Dripper 1.0.0 preserves the public declarations from 0.5.0 in one
 Dripper library. All groups below share the same 1.x source compatibility
 commitment. This includes public initializers, nested types, subscripts,
 protocol requirements, builder methods, enum cases and default arguments.
@@ -13,7 +13,7 @@ Internal symbols accessed through `@testable` are outside this commitment.
 | Store utilities | RefreshTask and Policy, ProjectionTask, RuntimeClient | Adopt independently. Use run for async callers and start for synchronous entry points in 0.5.0 and later. |
 | Action-driven features | Station, StationState, StationOf, Dripper, DripperOf, Drip, DripperBuilder, Effect, Pour | Keep both reducer initializers and builder composition. Use when explicit transitions help. |
 | Storage and bindings | StateStorage, Station.state, dynamic members, both bind overloads | Preserve actor identity and writable access. Prefer action bindings for validated writes. |
-| Testing | TestRuntime, TestRequest, TestRequestTimeout, TestStation, TestStationError | Keep in the same product. Prefer bounded waits. Retain the no-argument overload for source compatibility. |
+| Testing | TestRuntime, TestRequest, TestRequestError, TestRequestTimeout, TestStation, TestStationError | Keep in the same product. Prefer bounded waits. Retain the no-argument overload for source compatibility. |
 
 For 1.x, treat removals, new isolation or generic requirements, changes to
 default policies and observable cancellation behavior as breaking. Review new
@@ -40,18 +40,15 @@ each fix. Publish a new candidate for any change to a tagged candidate.
 - Keep finite and stepwise tests separate. Prefer bounded TestRequest waits
   in examples. Existing callers can still use the no-argument overload.
 
-## Evidence and open gates
+## Adoption evidence
 
 In the feature-flag store trial, moving synchronous state into Station
 increased code and allocations. Prefer standalone utilities when they cover
 the store’s needs. In the macOS trial, TestRequest replaced custom polling
 and continuation storage.
 
-The installation example stays on 0.4.0 until shipped adoption and minimum-OS
-execution are verified. Select 0.5.0 explicitly to use `start`.
-
-See the [release checklist](RELEASE_CANDIDATE.md) for verified upgrades,
-external adoption, minimum OS coverage and remaining checks.
+See the [installation guide](README.md#installation) for the stable version
+and the [consumer review](Benchmarks/Phase15.md) for usage and measurements.
 
 ## Phase 6L selection
 
@@ -110,6 +107,14 @@ Dripper 0.4.0 uses the implementation at `4411e51`. The baseline is 0.3.1.
    Record actual OS execution separately.
 
 ## 1.0 decision
+
+The [1.0.0 release](https://github.com/CoffeeLog/Dripper/releases/tag/1.0.0)
+made two exceptions to the original criteria below. The library linked for
+both minimum OS versions. Execution on those versions and confirmation of
+adoption in publicly shipped apps were skipped. The
+[RC notes](RELEASE_CANDIDATE.md) record the earlier checks.
+
+### Original criteria
 
 Require two consecutive releases with no unexpected source or behavior breaks,
 a released consumer outside the package repository using each adoption path,

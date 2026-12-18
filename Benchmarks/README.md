@@ -30,3 +30,5 @@ actor를 만든 뒤에는 모델과 리듀서 참조를 Station과 StateStorage�
 6G는 Station에서 리듀서를 직접 실행한다. 동기 액션은 기존 Effect.none으로 끝난다.
 기존 리듀서 클로저와 공개 StateStorage actor를 유지한다. 별도의 동기 전용 API를
 추가하지 않았다. 공개 state는 읽기 전용 계산 프로퍼티로 변경했고 같은 인스턴스를 반환한다.
+
+[1.0.0 사용 현황과 Station·RefreshTask 측정 결과](Phase15.md)
