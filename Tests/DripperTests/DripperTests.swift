@@ -90,13 +90,13 @@ struct DripperTests {
     }
 
     @Test func concurrentActionsAccumulateExactly() async {
-        let storage = StateStorage(initialState: Counter.State(), dripper: Counter { _ in })
+        let station = Station(initialState: Counter.State(), dripper: Counter { _ in })
         await withTaskGroup(of: Void.self) { group in
             for amount in 1...100 {
-                group.addTask { await storage.pour(.add(amount)) }
+                group.addTask { await station.pour(.add(amount)) }
             }
         }
-        #expect(storage.count == 5050)
+        #expect(station.count == 5050)
     }
 
     @Test func stationProcessesEffectAction() async {

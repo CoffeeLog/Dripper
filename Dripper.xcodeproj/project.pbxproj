@@ -10,7 +10,6 @@
 		0103366AB4F465CD20FBD5D0 /* StateStorage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B260A5217757B1593903918 /* StateStorage.swift */; };
 		1D3B2853661D4CD37F2FABC8 /* TestStation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D3673E0F1FC508295EC0DF2 /* TestStation.swift */; };
 		32B678F42DF3436933333807 /* DripperBuilder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C052088FEC93B9CC39B166E /* DripperBuilder.swift */; };
-		4CCD30E5FB8EDF3156EB1794 /* StateYieldPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 774326370F7E2DF6C909843E /* StateYieldPolicy.swift */; };
 		B7A22F04DD34D602B1223A34 /* Drip.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A409886D62EF851015BBA97 /* Drip.swift */; };
 		D4AB223184B34BF440E61D6A /* Effect.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA6BC0A53775C8514058FC0B /* Effect.swift */; };
 		EB88A4565E054F3FCECE7577 /* Station.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E57CBEF423869E86C8A5363 /* Station.swift */; };
@@ -37,7 +36,6 @@
 		399E42B4F5EAB83DF833C78F /* Dripper.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Dripper.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		51A2840E60CC516AD8C69D9F /* Prod.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Prod.xcconfig; sourceTree = "<group>"; };
 		5C052088FEC93B9CC39B166E /* DripperBuilder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DripperBuilder.swift; sourceTree = "<group>"; };
-		774326370F7E2DF6C909843E /* StateYieldPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StateYieldPolicy.swift; sourceTree = "<group>"; };
 		7ADF0566E77E6BCF0CE4CD86 /* Stage.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Stage.xcconfig; sourceTree = "<group>"; };
 		7E57CBEF423869E86C8A5363 /* Station.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Station.swift; sourceTree = "<group>"; };
 		9B260A5217757B1593903918 /* StateStorage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StateStorage.swift; sourceTree = "<group>"; };
@@ -141,7 +139,6 @@
 				5C052088FEC93B9CC39B166E /* DripperBuilder.swift */,
 				BA6BC0A53775C8514058FC0B /* Effect.swift */,
 				9B260A5217757B1593903918 /* StateStorage.swift */,
-				774326370F7E2DF6C909843E /* StateYieldPolicy.swift */,
 				7E57CBEF423869E86C8A5363 /* Station.swift */,
 				2D3673E0F1FC508295EC0DF2 /* TestStation.swift */,
 			);
@@ -229,7 +226,6 @@
 				32B678F42DF3436933333807 /* DripperBuilder.swift in Sources */,
 				D4AB223184B34BF440E61D6A /* Effect.swift in Sources */,
 				0103366AB4F465CD20FBD5D0 /* StateStorage.swift in Sources */,
-				4CCD30E5FB8EDF3156EB1794 /* StateYieldPolicy.swift in Sources */,
 				EB88A4565E054F3FCECE7577 /* Station.swift in Sources */,
 				1D3B2853661D4CD37F2FABC8 /* TestStation.swift in Sources */,
 			);

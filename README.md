@@ -49,6 +49,6 @@ struct CounterView: View {
 Each tap sends `.increment`. SwiftUI observes the updated count.
 Returning `.none` means the action has no further work to do.
 
-Already have a store? Use [RefreshTask](Examples/SearchDemo) on its own to keep only the latest search results.
+Already have a store? Use [RefreshTask.run](USAGE.md#refreshing-an-observable-store) or upgrade to 0.5.0 for [RefreshTask.start](Examples/SearchDemo) in synchronous callbacks.
 
 [Usage guide](USAGE.md) · [Examples](Examples) · [Migration](MIGRATION.md) · [API policy](API_STABILITY.md) · [MIT license](LICENSE)

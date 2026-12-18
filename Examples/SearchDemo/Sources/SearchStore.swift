@@ -17,16 +17,16 @@ final class SearchStore {
         self.fetch = fetch
     }
 
-    func search(_ query: String) async {
-        guard !Task.isCancelled else { return }
+    @discardableResult
+    func search(_ query: String) -> Task<Void, Never>? {
         let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
         failed = false
         results = []
         guard !term.isEmpty else {
             stop()
-            return
+            return nil
         }
-        await refresh.run(policy: .replace) { [fetch] in
+        return refresh.start(policy: .replace) { [fetch] in
             try await fetch(term)
         } onSuccess: { [weak self] matches in
             self?.results = matches

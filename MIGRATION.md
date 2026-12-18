@@ -1,12 +1,23 @@
-# Migrating to Dripper 0.4.0
+# Migrating to Dripper 0.5.0
 
-Use the released 0.4.0 tag while evaluating the [1.0 proposal](API_STABILITY.md).
 Keep the Dripper product and import. Swift 6 tools are required. A client
 target can use Swift 5 language mode with that toolchain.
 
+## From 0.4.0
+
+Set the package requirement to `exact: "0.5.0"` and resolve dependencies.
+Existing async calls to `run` need no changes. If a synchronous callback
+creates a task solely to call `run`, use [start](USAGE.md#starting-from-a-synchronous-callback)
+to register the request before returning. Keep any separate cancellation
+or cleanup logic that belongs to the caller.
+
+Use `refresh.cancel()` to invalidate callbacks immediately. Cancelling the
+returned task only requests cooperative cancellation. If you mirror loading
+state, clear it explicitly when cancelling the refresh.
+
 ## From 0.3.0 or 0.3.1
 
-Update the package requirement to `exact: "0.4.0"` and resolve dependencies.
+Update the package requirement to `exact: "0.5.0"` and resolve dependencies.
 Existing calls can stay in place. Make the following changes independently.
 
 ### Bound test waits

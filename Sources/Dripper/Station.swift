@@ -16,7 +16,7 @@ public typealias StationOf<D: Dripper> = Station<D.State, D.Action>
 /// Owns observable state and coordinates actions and effects on the main actor.
 @MainActor
 @dynamicMemberLookup
-public final class Station<State: StationState, Action: Sendable>: StateYieldPolicy {
+public final class Station<State: StationState, Action: Sendable> {
 
     // MARK: Properties
 

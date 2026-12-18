@@ -2,13 +2,13 @@
 
 ## Proposed compatibility boundary
 
-The candidate keeps the entire 0.4.0 public surface in the single Dripper
+The candidate keeps the entire 0.5.0 public surface in the single Dripper
 product. The following groups describe adoption choices. All groups would
 receive the same source compatibility commitment in 1.x.
 
 | Group | Public API | Decision |
 | --- | --- | --- |
-| Store utilities | RefreshTask and Policy, ProjectionTask, RuntimeClient | Adopt independently. Use run for async callers and start for synchronous entry points on the development branch. |
+| Store utilities | RefreshTask and Policy, ProjectionTask, RuntimeClient | Adopt independently. Use run for async callers and start for synchronous entry points in 0.5.0 and later. |
 | Action-driven features | Station, StationState, StationOf, Dripper, DripperOf, Drip, DripperBuilder, Effect, Pour | Keep both reducer initializers and builder composition. Use when explicit transitions help. |
 | Storage and bindings | StateStorage, Station.state, dynamic members, both bind overloads | Preserve actor identity and writable access. Prefer action bindings for validated writes. |
 | Testing | TestRuntime, TestRequest, TestRequestTimeout, TestStation, TestStationError | Keep in the same product. Prefer bounded waits. Retain the no-argument overload for source compatibility. |
@@ -20,19 +20,32 @@ Deprecate with a documented replacement before removal in a major release.
 This policy covers source packages. It makes no binary compatibility promise.
 Keep Swift 6 tools, iOS 17 and macOS 14 as the proposed minimums.
 
+## Interface review against 0.5.0
+
+- Keep both refresh entry points. Async callers await `run`. A synchronous
+  callback can register work with `start` before the next event arrives.
+  ProjectionTask coalesces invalidations instead of replacing requests.
+- Keep the reducer closure and builder forms. The closure works for a single
+  feature. The builder accepts reusable Dripper types. The aliases and builder
+  methods are part of client source, even when rarely spelled out.
+- Keep StateStorage and both bindings. A direct write and an action routed
+  through validation have different observable behavior.
+- Keep finite and stepwise tests separate. Prefer bounded TestRequest waits
+  in examples. Existing callers can still use the no-argument overload.
+
 ## Evidence and open gates
 
-- The 0.4.0 migration requires no new dependency for an existing Dripper client.
-  See [Migration](MIGRATION.md) for older clients and behavior checks.
-- In a feature-flag store, moving synchronous state into Station increased
-  code and allocations. Keep existing observable stores when utilities suffice.
-- In an independent macOS package, TestRequest removed custom polling and
-  continuation storage. The 0.4.0 API needed a wrapper task for a synchronous
-  entry point. The proposed start method registers the request directly.
-  A trial in a checkout supplies compatibility evidence only.
-- The public API review is complete. The release checks below cover two
-  consecutive upgrades. Keep 0.4.0 as the installation example until there
-  is evidence of shipped adoption and minimum-OS execution.
+In the feature-flag store trial, moving synchronous state into Station
+increased code and allocations. Prefer standalone utilities when they cover
+the store’s needs. In the macOS trial, TestRequest replaced custom polling
+and continuation storage.
+
+The installation example stays on 0.4.0 until shipped adoption and minimum-OS
+execution are verified. Select 0.5.0 explicitly to use `start`.
+
+As of 2026-12-18, two app repositories pin 0.5.0, but their public releases
+predate adoption. Compiling and linking for iOS 17 and macOS 14 succeeded.
+Execution on those minimum versions remains unverified.
 
 ### Release checks on 2026-12-18
 
@@ -98,7 +111,8 @@ Dripper 0.4.0 uses the implementation at `4411e51`. The baseline is 0.3.1.
 - Station reduces on the main actor before returning. Direct bindings write
   immediately. Action bindings enter the reducer. A refresh ID is local to a
   station, and Effect.map preserves it. Use distinct IDs for sibling features.
-- CancellationError is silent. Explicit cancellation actions should reset any
+- Refresh operations suppress CancellationError. Effect.run forwards it to an
+  explicit error handler. Explicit cancellation actions should reset any
   loading state owned by the feature. Keep mutations out of async operations.
 - TestRequest start timeouts and waiter cancellation affect only that wait.
   The test still owns completion of any fetch that starts.
